@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Need Radar and stock freshness
+
+- Server-derived category and neighborhood coverage, fresh and unconfirmed unreserved stock, minimum network gap and local-only gap.
+- Operational deadline warnings and prioritized human-review queue; admin-only stock reconfirmation details.
+- Timestamp actual stock updates, reserve only approved fresh stock, and keep existing commitments intact. Untimestamped records are marked unknown.
+- Aggregate-only sponsor/observer Radar and CSV; four new tests verify shortage reconciliation, freshness and role privacy.
+
+
 ## 0.6.0 — React live workspace
 
 - Merge Antigravity editorial redesign into the clearly labeled sandbox.

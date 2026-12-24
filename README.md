@@ -1,6 +1,6 @@
 # MadadMesh — Help, connected.
 
-**v0.6.0 — React live workspace.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox stays separate at `/sandbox`.
+**v0.7.0 — Need Radar + React live workspace.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox stays separate at `/sandbox`.
 
 > CodeStorm Karachi 2026 · Khidmat Track · Hackathon prototype
 
@@ -17,7 +17,7 @@
 - [x] Quantity-aware matching and automatic fallback on declined reservations
 - [x] Sponsored delivery mission flow and demo confirmation
 - [x] Dynamic dashboard, network schematic and activity ledger
-- [x] 28 automated tests passing (including persistent live API, authorization and database CAS)
+- [x] 32 automated tests passing (including persistent live API, authorization and database CAS)
 - [x] Private hosted prototype and UI refresh
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
 - [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
@@ -30,6 +30,7 @@
 - [x] Private hosted D1 migration and revision smoke check passed (HTTP 200), anonymous workspace access rejected (401)
 - [x] Functional Live Workspace portal at /live, verified local browser create/provider/stock/request and persisted reload
 - [x] Integrate polished React Live Workspace UI and retest combined app (v0.6; React build, local browser onboarding/intake, 28 backend tests, hosted D1 smoke passed)
+- [x] Need Radar: zone/item coverage gaps, deadline warnings, stock freshness policy and role-filtered CSV reporting (v0.7; isolated QA)
 - [ ] Public demo access and final hackathon submission
 - [ ] Real organization onboarding, real pilot operational review and external payment processing
 
@@ -58,6 +59,12 @@ Use the explicitly simulated /sandbox route for this repeatable demonstration. T
 ## API and parallel development
 See [Live Network API](LIVE_NETWORK_API.md) for the real empty-start workflow and [Backend contract and UI integration](BACKEND_CONTRACT.md) for the stable Smart Intake API, impact report/CSV exports, asset requirements, and branch merge workflow.
 
+## Need Radar
+
+Live, authenticated reporting compares **unallocated demand** with **fresh, unreserved stock** by essential-item category and neighborhood. The category network gap is a minimum shortage, not a promise of fulfillment; local gaps can be addressed by other neighborhoods and must not be summed as a network shortage. Counts are participant-reported. Only coordinator-approved, active providers with a joined provider account and a count confirmed in the previous 24 hours can receive new reservations. Existing untimestamped records are treated as unknown without inventing confirmation times. Already committed allocations are protected. Admins see a prioritized coordination queue (overdue, due in 2 hours, other deadlines) and a stock reconfirmation queue; sponsors and observers receive only aggregates.
+
+See [Live Network API](LIVE_NETWORK_API.md) for behavior and [UI setup](ui/README.md).
+
 ## Architecture
 - `engine.js`: deterministic matching, reservation accounting, provider acceptance/rejection, dispatch, delivery verification and derived statistics.
 - `ui/`: React/TypeScript/Vite role-authorized frontend with real API, server-derived reports, and responsive navigation.
@@ -67,7 +74,7 @@ See [Live Network API](LIVE_NETWORK_API.md) for the real empty-start workflow an
 - `server.js`: dependency-free development server.
 - `intake.js`: deterministic Urdu/Roman Urdu/English request extraction and validation.
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
-- `tests/`: 28 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
+- `tests/`: 32 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
 
 All pre-populated sandbox provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The live workspace uses role-authorized persistent state through the React frontend; it has no pre-populated organizations or payments and still requires real pilot onboarding. The sandbox has a fixed demonstration code. The live workspace uses server-generated expiring single-use six-digit codes, authorization, audit events, and revision-checked reservations; a production rollout still requires security and privacy review. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; the later integrated backend and React UI are deployed. AI assistance must be disclosed in the final hackathon submission.
 
