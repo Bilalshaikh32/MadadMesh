@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — React live workspace
+
+- Merge Antigravity editorial redesign into the clearly labeled sandbox.
+- Introduce React, TypeScript, Vite, Tailwind, Radix, Lucide, Motion, Recharts, and Sonner in isolated `ui/`.
+- Role-filtered workspace UI, provider/rider registration, invitation handling, real stock and aid requests, matching, reservation decisions, delivery verification, sponsor pledges, and live CSV export.
+- Preserve D1, API contracts, fallback portal, and empty live records.
+
+
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
 ## 0.5.1 — Functional live workspace portal (02:40 PKT)

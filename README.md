@@ -1,5 +1,7 @@
 # MadadMesh — Help, connected.
 
+**v0.6.0 — React live workspace.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox stays separate at `/sandbox`.
+
 > CodeStorm Karachi 2026 · Khidmat Track · Hackathon prototype
 
 **One request. The right resources. Proof of delivery.**
