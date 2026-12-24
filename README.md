@@ -1,6 +1,6 @@
 # MadadMesh — Help, connected.
 
-**v0.7.0 — Need Radar + React live workspace.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox stays separate at `/sandbox`.
+**v0.7.1 — Public live workspace + Need Radar.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox is available only in local development; the hosted app has no synthetic data or demo identities.
 
 > CodeStorm Karachi 2026 · Khidmat Track · Hackathon prototype
 
@@ -17,7 +17,7 @@
 - [x] Quantity-aware matching and automatic fallback on declined reservations
 - [x] Sponsored delivery mission flow and demo confirmation
 - [x] Dynamic dashboard, network schematic and activity ledger
-- [x] 32 automated tests passing (including persistent live API, authorization and database CAS)
+- [x] 33 automated tests passing (including persistent live API, authorization and database CAS)
 - [x] Private hosted prototype and UI refresh
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
 - [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
@@ -31,11 +31,12 @@
 - [x] Functional Live Workspace portal at /live, verified local browser create/provider/stock/request and persisted reload
 - [x] Integrate polished React Live Workspace UI and retest combined app (v0.6; React build, local browser onboarding/intake, 28 backend tests, hosted D1 smoke passed)
 - [x] Need Radar: zone/item coverage gaps, deadline warnings, stock freshness policy and role-filtered CSV reporting (v0.7; isolated QA)
-- [ ] Public demo access and final hackathon submission
+- [x] Public launch with real-only workspace, role onboarding and protected APIs
+- [ ] Final hackathon submission
 - [ ] Real organization onboarding, real pilot operational review and external payment processing
 
 ## Live Workspace
-Open the [hosted React app](https://madadmesh-codestorm.distinctferret64.chatgpt.site) or /live fallback for authenticated real workspace operations. Hosted access is currently owner-private. The separate /sandbox route is for developer simulations only. See [Live Network API](LIVE_NETWORK_API.md) for role-based operation and onboarding.
+Open the [hosted React app](https://madadmesh-codestorm.distinctferret64.chatgpt.site) or /live fallback for authenticated real workspace operations. The public landing page is accessible to anyone; workspace records require sign-in and authorized membership. The hosted /sandbox route redirects to the live application; developer simulations are available only in local Node development. See [Live Network API](LIVE_NETWORK_API.md) for role-based operation and onboarding.
 
 ## Run locally
 
@@ -46,10 +47,10 @@ For the React application, follow [UI setup](ui/README.md). The commands below r
 
 ## Smart Intake (optional live Gemini)
 
-Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend is merged and v0.6 React frontend is deployed. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
+Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend is merged and v0.7.1 React frontend is deployed. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
 
 ## Demonstrate in 90 seconds
-Use the explicitly simulated /sandbox route for this repeatable demonstration. The real workspace starts empty.
+Use the explicitly simulated **local** Node /sandbox route for this repeatable developer demonstration. Hosted launch contains no synthetic participants, transactions, or demo role switching. The real workspace starts empty.
 1. Dashboard shows a fictional Lyari request for 30 sealed ration packs.
 2. Click **Match supply**, which reserves inventory across two nearby providers.
 3. Open **Provider inventory**, decline the first provider. It releases stock and automatically reallocates to eligible alternatives. Approve all pending reservations.
@@ -74,7 +75,7 @@ See [Live Network API](LIVE_NETWORK_API.md) for behavior and [UI setup](ui/READM
 - `server.js`: dependency-free development server.
 - `intake.js`: deterministic Urdu/Roman Urdu/English request extraction and validation.
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
-- `tests/`: 32 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
+- `tests/`: 33 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
 
 All pre-populated sandbox provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The live workspace uses role-authorized persistent state through the React frontend; it has no pre-populated organizations or payments and still requires real pilot onboarding. The sandbox has a fixed demonstration code. The live workspace uses server-generated expiring single-use six-digit codes, authorization, audit events, and revision-checked reservations; a production rollout still requires security and privacy review. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; the later integrated backend and React UI are deployed. AI assistance must be disclosed in the final hackathon submission.
 

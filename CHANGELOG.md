@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — Public real-only launch
+
+- Public onboarding page and six-role explanations; login and sign-out use hosted ChatGPT identity.
+- Exclude the simulated sandbox and developer scripts from the hosted build. Legacy /sandbox redirects to the real workspace; local developer sandbox stays available.
+- Public audience does not grant workspace membership. Existing records remain private, role-authorized, and persistent. All live workspace creation starts empty.
+- 33 automated tests and hosted security checks. Actual provider onboarding, real-world aid delivery and payment integration remain operational pilot requirements.
+
+
 ## 0.7.0 — Need Radar and stock freshness
 
 - Server-derived category and neighborhood coverage, fresh and unconfirmed unreserved stock, minimum network gap and local-only gap.

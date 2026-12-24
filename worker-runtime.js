@@ -1,5 +1,5 @@
 // Worker runtime source. Built into a single module by build-worker.mjs.
-// Platform identity and site audience remain separate; anonymous demos use local rules.
+// Platform identity and site audience remain separate. The hosted release never serves simulated records.
 import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';
 import {parseGeminiIntake,DEFAULT_GEMINI_MODEL} from './gemini-handler.js';
 import {handleNetwork} from './network-api.js';
@@ -31,6 +31,8 @@ export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async
   return sendJSON(await resolveIntake(obj.text,{env,fetcher,allowGemini:authenticated}));
  }
  if(path.startsWith('/api/'))return notFound();
+ if(path==='/sandbox'||path==='/sandbox/')return new Response(null,{status:302,headers:{...responseHeaders,Location:'/'}});
+ if(path.startsWith('/__demo')||['/app.js','/engine.js','/intake.js','/styles.css'].includes(path))return notFound();
  if(request.method!=='GET'&&request.method!=='HEAD')return methodNotAllowed('GET, HEAD');
  const asset=assets[path==='/index.html'?'/':path]||(!path.includes('.')&&request.headers.get('Accept')?.includes('text/html')?assets['/']:null);if(!asset)return notFound();
  const body=request.method==='HEAD'?null:Uint8Array.from(atob(asset.base64),ch=>ch.charCodeAt(0));
