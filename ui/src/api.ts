@@ -1,0 +1,33 @@
+export type Role='admin'|'citizen'|'provider'|'rider'|'sponsor'|'observer';
+export type Member={id:string;role:Role;entityId:string|null};
+export type Provider={id:string;name:string;zone:string;active?:boolean;approved?:boolean;stock?:Record<string,number>;available?:Record<string,number>};
+export type Rider={id:string;name:string;zone:string;active?:boolean};
+export type RequestItem={id:string;category:string;quantity:number;zone:string;publicHub:string;description?:string;neededBy?:string|null;status:string;mine:boolean;allocated:number;delivered:number};
+export type Allocation={id:string;requestId:string;providerId:string;category:string;qty:number;status:string};
+export type Mission={id:string;requestId:string;riderId:string;allocationIds:string[];status:string;deliveryFeePkr:number;receiptPending:boolean;canIssueCode:boolean};
+export type Pledge={id:string;missionId:string;amountPkr:number;status:string};
+export type SponsorshipOption={missionId:string;category:string;zone:string;quantity:number;deliveryFeePkr:number;pledgedPkr:number};
+export type CategoryMetric={category:string;requested:number;allocated:number;delivered:number;available:number};
+export type Impact={requests:number;cancelledRequests:number;verifiedDeliveries:number;deliveryFeesQuotedPkr:number;sponsorshipPledgedPkr:number;paymentProcessing:false;categories:CategoryMetric[]};
+export type EventItem={id:string;time:string;actorRole:Role;action:string;reference:string};
+export type Workspace={id:string;name:string;member:Member;members:Member[];providers:Provider[];riders:Rider[];requests:RequestItem[];allocations:Allocation[];missions:Mission[];pledges:Pledge[];sponsorshipOptions:SponsorshipOption[];events:EventItem[];impact:Impact|null;categories:string[];zones:string[]};
+export type Summary={id:string;name:string;role:Role};
+export type Result={id?:string;inviteCode?:string;deliveryCode?:string;expiresAt?:string;remaining?:number;deliveredQty?:number};
+export type Snapshot={revision:number;workspace:Workspace;result?:Result};
+export type NetworkStatus={ready:boolean;authenticated:boolean;mode:'live'|'local-development';verificationConfigured:boolean;apiVersion:number};
+export type Intake={category:string|null;quantity:number|null;zone:string|null;deadline:string|null;description:string|null;source:string;missing?:string[]};
+export class ApiError extends Error{constructor(message:string,public status:number,public revision?:number,public attemptsRemaining?:number){super(message)}}
+export async function api<T>(path:string,body?:unknown):Promise<T>{
+  const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  let data: any;try{data=await response.json()}catch{throw new ApiError('The server returned an unexpected response.',response.status)}
+  if(!response.ok)throw new ApiError(data.error||'Request failed.',response.status,data.revision,data.attemptsRemaining);
+  return data as T;
+}
+export const base='/api/network/workspaces';
+export const status=()=>api<NetworkStatus>('/api/network/status');
+export const list=()=>api<{workspaces:Summary[]}>(base);
+export const get=(id:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id));
+export const create=(name:string)=>api<Snapshot>(base,{name});
+export const join=(id:string,inviteCode:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id)+'/join',{inviteCode});
+export const action=(snapshot:Snapshot,name:string,payload:Record<string,unknown>)=>api<Snapshot>(base+'/'+encodeURIComponent(snapshot.workspace.id)+'/actions',{revision:snapshot.revision,commandId:crypto.randomUUID(),action:name,payload});
+export const intake=(text:string)=>api<Intake>('/api/intake',{text});
