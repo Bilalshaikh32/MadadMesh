@@ -1,6 +1,6 @@
 # MadadMesh — Help, connected.
 
-**v0.7.1 — Public live workspace + Need Radar.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox is available only in local development; the hosted app has no synthetic data or demo identities.
+**v0.8.0 — Public guest website, role self-registration, guest contribution intents and consented GPS tracking.** The Antigravity design is integrated with a React + TypeScript + Vite frontend, authenticated live network API, and D1 persistence. See [React setup](ui/README.md) and [Live API contract](LIVE_NETWORK_API.md). The synthetic sandbox is available only in local development; the hosted app has no synthetic data or demo identities.
 
 > CodeStorm Karachi 2026 · Khidmat Track · Hackathon prototype
 
@@ -17,7 +17,7 @@
 - [x] Quantity-aware matching and automatic fallback on declined reservations
 - [x] Sponsored delivery mission flow and demo confirmation
 - [x] Dynamic dashboard, network schematic and activity ledger
-- [x] 33 automated tests passing (including persistent live API, authorization and database CAS)
+- [x] 47 automated tests passing (including persistent live API, authorization and database CAS)
 - [x] Private hosted prototype and UI refresh
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
 - [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
@@ -32,6 +32,7 @@
 - [x] Integrate polished React Live Workspace UI and retest combined app (v0.6; React build, local browser onboarding/intake, 28 backend tests, hosted D1 smoke passed)
 - [x] Need Radar: zone/item coverage gaps, deadline warnings, stock freshness policy and role-filtered CSV reporting (v0.7; isolated QA)
 - [x] Public launch with real-only workspace, role onboarding and protected APIs
+- [x] Public website, coordinator-approved role applications, guest contribution intents, role-safe GPS tracking and provider handoff attestations (v0.8; 47 tests, isolated browser workflow, public deployment)
 - [ ] Final hackathon submission
 - [ ] Real organization onboarding, real pilot operational review and external payment processing
 
@@ -47,7 +48,7 @@ For the React application, follow [UI setup](ui/README.md). The commands below r
 
 ## Smart Intake (optional live Gemini)
 
-Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend is merged and v0.7.1 React frontend is deployed. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
+Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend is merged and v0.8.0 React frontend is deployed. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
 
 ## Demonstrate in 90 seconds
 Use the explicitly simulated **local** Node /sandbox route for this repeatable developer demonstration. Hosted launch contains no synthetic participants, transactions, or demo role switching. The real workspace starts empty.
@@ -75,7 +76,7 @@ See [Live Network API](LIVE_NETWORK_API.md) for behavior and [UI setup](ui/READM
 - `server.js`: dependency-free development server.
 - `intake.js`: deterministic Urdu/Roman Urdu/English request extraction and validation.
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
-- `tests/`: 33 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
+- `tests/`: 47 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
 
 All pre-populated sandbox provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The live workspace uses role-authorized persistent state through the React frontend; it has no pre-populated organizations or payments and still requires real pilot onboarding. The sandbox has a fixed demonstration code. The live workspace uses server-generated expiring single-use six-digit codes, authorization, audit events, and revision-checked reservations; a production rollout still requires security and privacy review. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; the later integrated backend and React UI are deployed. AI assistance must be disclosed in the final hackathon submission.
 
@@ -87,3 +88,10 @@ Pilot with two welfare providers, one local retailer and a small rider network. 
 - UNICEF Pakistan NNS 2018: https://www.unicef.org/pakistan/reports/national-nutrition-survey-2018-full-report-3-volumes-key-findings-report — historical nutrition data.
 - Saylani Mobile Dastarkhwan: https://saylaniwelfare.com/services/food/mobile-dastarkhwan — existing outreach program and potential pilot fit; no partnership implied.
 - Rizq Bachao: https://rizq.org/our-work/food-access-and-nutrition/rizq-bachao/ — existing traceable food recovery; MadadMesh focuses on cross-provider capacity and delivery workflows.
+
+### Public engagement (v0.8)
+Visit the [public MadadMesh website](https://madadmesh-codestorm.distinctferret64.chatgpt.site) without signing in. It explains the platform and shows recorded aggregate results only for explicitly published networks. A coordinator signs in, creates or selects a real workspace and enables **Participants → Open public registration**. That makes the network discoverable, enables guest contribution intentions and lets signed-in citizens, providers, riders, sponsors and observers request access. Coordinator approval binds the role to the applicant's actual account. Manual provider/rider registration plus a private one-time invitation remains supported; account credentials are never created by an administrator for someone else.
+
+Guests can allocate intended PKR contributions across seven purposes without signing in. This records an intention, **not a transaction**. No card, bank, or wallet details are collected and amounts do not enter payment/earnings metrics. A real registered organization's verified merchant account, approved fundraising use, secure server credentials, verified provider webhooks and settlement reconciliation are required before enabling payment. Safepay's [official production onboarding](https://getsafepay.pk/signup) confirms production accounts require approval; its [hosted payment links](https://getsafepay.pk/payment-links) are a possible later integration, subject to approval for the organization's use case.
+
+Riders can enable current GPS sharing in Delivery tracking after accepting a mission. It requires a foreground HTTPS browser and explicit device/location consent. The server accepts only the assigned rider's recent fixes. Coordinators, recipients and allocated providers can view the current location during active missions; a street map is requested from OpenStreetMap only upon viewer action. The point expires from views after 90 seconds and is cleared on cancellation/verified delivery or explicit stop. Sponsor views are limited to their own pledged mission milestones; observers receive aggregate delivery oversight. Provider handoff attestations, rider pickup and recipient receipt code are distinct recorded events. GPS is device-reported, not independently certified proof. No external tracking of beneficiaries or off-duty riders.

@@ -4,7 +4,7 @@ import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from 
 import {parseGeminiIntake,DEFAULT_GEMINI_MODEL} from './gemini-handler.js';
 import {handleNetwork} from './network-api.js';
 import {D1LiveStore} from './network-store-d1.js';
-const responseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+const responseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(self)'};
 const sendJSON=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...responseHeaders,'Content-Type':'application/json; charset=utf-8'}});
 const methodNotAllowed=(allowed)=>new Response(JSON.stringify({error:'Method not allowed.'}),{status:405,headers:{...responseHeaders,Allow:allowed,'Content-Type':'application/json; charset=utf-8'}});
 const notFound=()=>new Response('Not found',{status:404,headers:responseHeaders});

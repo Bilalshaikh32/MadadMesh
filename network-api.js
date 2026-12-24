@@ -1,5 +1,7 @@
 // Live API. The caller passes trusted platform identity, never client-provided role claims.
 import {NetworkError,newLiveWorkspace,joinLiveWorkspace,applyLiveAction,liveView,liveIsMember,liveWorkspaceSummary,liveImpactCSV} from './network-engine.js';
+import {onboardingApply,onboardingMine} from './onboarding.js';
+import {donationCreate,donationPublic} from './donations.js';
 const networkHeaders={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function networkJSON(body,status=200){return new Response(JSON.stringify(body),{status,headers:networkHeaders})}
 async function networkBody(request){if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))throw new NetworkError(415,'Expected application/json.');const max=8192;if(Number(request.headers.get('Content-Length'))>max)throw new NetworkError(413,'Request body too large.');if(!request.body)throw new NetworkError(400,'Missing request body.');let size=0;const chunks=[];const reader=request.body.getReader();try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw new NetworkError(413,'Request body too large.')}chunks.push(value)}}finally{reader.releaseLock()}const buffer=new Uint8Array(size);let at=0;for(const c of chunks){buffer.set(c,at);at+=c.byteLength}try{const obj=JSON.parse(new TextDecoder().decode(buffer));if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();return obj}catch{throw new NetworkError(400,'Invalid JSON request.')}}
@@ -15,15 +17,33 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,de
    if(!store||typeof store.smoke!=='function')return networkJSON({pass:false,ready:false},503);
    const result=await store.smoke();return networkJSON(result,result.pass?200:502);
   }
+  if(method==='POST'){const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)return networkJSON({error:'Cross-origin requests are not accepted.'},403)}
+  if(path==='/api/network/public'&&method==='GET'){
+    if(!store)return networkJSON({error:'Live network database is not configured.'},503);
+    const rows=await store.listPublic();return networkJSON({workspaces:rows.map(r=>donationPublic(r.state)).filter(Boolean),paymentProcessing:false});
+  }
+  const donationPath=path.match(/^\/api\/network\/public\/([^/]+)\/donation$/);
+  if(donationPath&&method==='POST'){
+    if(!store)return networkJSON({error:'Live network database is not configured.'},503);
+    const id=donationPath[1];if(!networkIdValid(id))throw new NetworkError(404,'Network not found.');
+    const input=await networkBody(request);
+    for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const state=structuredClone(row.state);const result=donationCreate(state,input);if(await store.save(id,row.revision,state))return networkJSON(result,201)}
+    return networkJSON({error:'Network changed. Please retry.'},409);
+  }
   if(!identity||typeof identity!=='string')return networkJSON({error:'Sign in to use Live Workspace.'},401);
   if(!store)return networkJSON({error:'Live network database is not configured.'},503);
-  if(method==='POST'){const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)return networkJSON({error:'Cross-origin requests are not accepted.'},403)}
   if(path==='/api/network/workspaces'){
    if(method==='GET'){const rows=await store.list(identity);return networkJSON({workspaces:rows.map(r=>({...liveWorkspaceSummary(r.state,identity),revision:r.revision}))});}
    if(method==='POST'){const input=await networkBody(request);const rows=await store.list(identity);if(rows.filter(r=>liveWorkspaceSummary(r.state,identity)?.role==='admin').length>=3)throw new NetworkError(409,'Workspace limit reached.');const s=newLiveWorkspace(input.name,identity);const r=await store.create(s);return networkJSON({revision:r.revision,workspace:liveView(r.state,identity)},201);}
    return networkJSON({error:'Method not allowed.'},405);
   }
-  const suffix=path.match(/^\/api\/network\/workspaces\/([^/]+)(?:\/(join|actions|report))?$/);if(!suffix||!networkIdValid(suffix[1]))return networkJSON({error:'Not found.'},404);const [,id,operation]=suffix;
+  const suffix=path.match(/^\/api\/network\/workspaces\/([^/]+)(?:\/(join|actions|report|application))?$/);if(!suffix||!networkIdValid(suffix[1]))return networkJSON({error:'Not found.'},404);const [,id,operation]=suffix;
+  if(operation==='application'&&['GET','POST'].includes(method)){
+    if(method==='GET'){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const mine=onboardingMine(row.state,identity);if(!mine.registrationOpen&&!mine.application&&!mine.memberRole)throw new NetworkError(404,'Network not found.');return networkJSON(mine)}
+    const input=await networkBody(request);
+    for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const state=structuredClone(row.state);const result=await onboardingApply(state,identity,input);if(await store.save(id,row.revision,state))return networkJSON({...onboardingMine(state,identity),result},201)}
+    return networkJSON({error:'Network changed. Please retry.'},409);
+  }
   if(!operation&&method==='GET'){const row=await networkMemberView(store,id,identity);return networkJSON({revision:row.revision,workspace:liveView(row.state,identity)});}
   if(operation==='report'&&method==='GET'){const row=await networkMemberView(store,id,identity);const role=liveWorkspaceSummary(row.state,identity).role;if(!['admin','observer','sponsor'].includes(role))return networkJSON({error:'This role cannot download aggregate reports.'},403);return new Response(liveImpactCSV(row.state),{status:200,headers:{...networkHeaders,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="madadmesh-live-impact.csv"'}});}
   if(operation==='join'&&method==='POST'){const {inviteCode}=await networkBody(request);for(let i=0;i<3;i++){const row=await store.get(id);if(!row)return networkJSON({error:'Invalid or expired invitation.'},403);const state=structuredClone(row.state);const joined=await joinLiveWorkspace(state,identity,inviteCode);if(joined.alreadyMember)return networkJSON({revision:row.revision,workspace:liveView(state,identity)});if(await store.save(id,row.revision,state))return networkJSON({revision:row.revision+1,workspace:liveView(state,identity)});}return networkJSON({error:'Workspace changed. Retry invitation.'},409);}
