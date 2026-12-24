@@ -17,3 +17,7 @@ In a second terminal, `npm --prefix ui run dev` and open the Vite URL (port 5174
 ## Integration guarantees
 
 The frontend uses only server-authorized membership and state, with revision checks and a unique command ID per write. It never stores live transactions or receipt codes in localStorage. Requests, providers, reservations, missions, actual stock counts, invitations and pledges are real participant records when deployed to the authenticated workspace. Reports use server-calculated amounts. Incoming data remains empty until genuine participants populate it. Pledges are not payments. Coordinator approval is not regulatory verification. See `LIVE_NETWORK_API.md`.
+
+## Need Radar
+
+Admin, observer and sponsor see the live server-calculated coverage dashboard. Only admins see operational request and provider-stock alert details. A real stock count must be updated by the provider or admin at least every 24 hours to be eligible for new matching; the UI flags stale/unknown counts instead of guessing. The CSV contains aggregate data, never private beneficiary details.
