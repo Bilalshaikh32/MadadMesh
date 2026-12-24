@@ -1,6 +1,6 @@
 # MadadMesh React Live UI
 
-React, TypeScript and Vite frontend. Design tokens are based on the Antigravity editorial navy/teal redesign (retained in the separate `/sandbox`), with Tailwind CSS, Radix dialogs/tabs, Lucide, Motion, lazy-loaded Recharts, and Sonner.
+React, TypeScript and Vite frontend. Design tokens are based on the Antigravity editorial navy/teal redesign (retained in the local developer `/sandbox`), with Tailwind CSS, Radix dialogs/tabs, Lucide, Motion, lazy-loaded Recharts, and Sonner.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ MADADMESH_DEV_LIVE=1 NETWORK_CODE_PEPPER=local-development-only-not-production n
 
 In a second terminal, `npm --prefix ui run dev` and open the Vite URL (port 5174). It proxies `/api` to Node port 5173. In Windows PowerShell, set the two environment variables with `$env:MADADMESH_DEV_LIVE="1"` and `$env:NETWORK_CODE_PEPPER="local-development-only-not-production"` before running Node. Local identity is explicitly marked isolated development. Never copy `.data/` into a production deployment.
 
-`npm --prefix ui run build` runs the TypeScript check and produces `ui/dist`. `npm test` verifies core/backend and `npm run build:worker` packages the React build with the original server and D1 migration. Hosted `/` is React, `/live` is the operational fallback, and `/sandbox` is synthetic browser-only data.
+`npm --prefix ui run build` runs the TypeScript check and produces `ui/dist`. `npm test` verifies core/backend and `npm run build:worker` packages the React build with the original server and D1 migration. Hosted `/` is React, `/live` is the operational fallback, and the hosted `/sandbox` redirects to the live root. Synthetic browser-only data are available only in local Node development.
 
 ## Integration guarantees
 
