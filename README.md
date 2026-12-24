@@ -15,7 +15,7 @@
 - [x] Quantity-aware matching and automatic fallback on declined reservations
 - [x] Sponsored delivery mission flow and demo confirmation
 - [x] Dynamic dashboard, network schematic and activity ledger
-- [x] 25 automated tests passing on the backend stability branch
+- [x] 28 automated tests passing (including persistent live API, authorization and database CAS)
 - [x] Private hosted prototype and UI refresh
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
 - [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
@@ -24,9 +24,10 @@
 - [x] Direct Gemini 3.8 Flash API request returned HTTP 200 and the expected structured fields
 - [x] Private hosted v0.3.2 Gemini smoke re-check passed (HTTP 200, 30 packs, Lyari, 04:30)
 - [x] Backend v0.4: API hardening, privacy checks, reporting and reproducible worker build (branch tests)
-- [ ] Merge UI redesign, deploy v0.4, and retest the combined app
+- [x] v0.5 live network backend: empty workspaces, roles/invitations, durable database adapter, actual stock, receipt verification, sponsor pledges, real aggregate reporting (local/SQL tests)
+- [ ] Deploy and verify live database; integrate the React live workflow and retest combined app
 - [ ] Public demo access and final hackathon submission
-- [ ] Production backend, real organizations, authenticated roles and real pilot validation
+- [ ] Real organization onboarding, real pilot operational review and external payment processing
 
 ## Run locally
 - Install Node.js 20+ (no external runtime dependencies).
@@ -45,7 +46,7 @@ Open Request aid, choose Try an example, then Autofill request. Review the field
 5. Return to Dashboard. Delivered packs, completed missions, earnings and stock update based on state transitions. Reset from the sidebar on desktop or browser storage to repeat.
 
 ## API and parallel development
-See [Backend contract and UI integration](BACKEND_CONTRACT.md) for the stable Smart Intake API, impact report/CSV exports, asset requirements, and branch merge workflow.
+See [Live Network API](LIVE_NETWORK_API.md) for the real empty-start workflow and [Backend contract and UI integration](BACKEND_CONTRACT.md) for the stable Smart Intake API, impact report/CSV exports, asset requirements, and branch merge workflow.
 
 ## Architecture
 - `engine.js`: deterministic matching, reservation accounting, provider acceptance/rejection, dispatch, delivery verification and derived statistics.
@@ -56,7 +57,7 @@ See [Backend contract and UI integration](BACKEND_CONTRACT.md) for the stable Sm
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
 - `tests/`: 25 tests covering allocation, fulfillment, validation, API safety, redaction, Gemini mocks, and impact reporting.
 
-All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. A single browser shares the demo state; not a multiuser production system. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; a combined v0.4 deployment is pending. AI assistance must be disclosed in the final hackathon submission.
+All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The separate live workspace API uses role-authorized persistent state; it has no pre-populated organizations or payments and still requires frontend integration and real pilot onboarding. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; a combined v0.4 deployment is pending. AI assistance must be disclosed in the final hackathon submission.
 
 ## Pilot proposal
 Pilot with two welfare providers, one local retailer and a small rider network. Use sealed ration packs first, measure request fulfillment, cancellation rate, time to delivery, remaining unmet demand and cost per completed delivery. Expand to additional essentials only with suitable handling and safety procedures. Residents pay nothing for aid; institutions can pay for coordination and reporting, sponsors fund transparent delivery fees.

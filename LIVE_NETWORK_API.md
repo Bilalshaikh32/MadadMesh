@@ -1,0 +1,84 @@
+# MadadMesh Live Workspace — v0.5 API contract
+
+## What is real and what is not
+
+Live Workspace starts empty. Workspaces, organization/rider records, actual inventory counts, requests, confirmed reservations, pickup and receipt verification are persisted in a private database. Members are authenticated by the hosting platform and explicitly invited to a workspace role. No organization, sponsor, government affiliation, aid delivered, or payment is pre-populated or invented. A recorded sponsor pledge is an actual participant's commitment, **not processed money or rider earnings**. A coordinator's provider approval is workspace approval, not regulatory verification. This is an early pilot workflow, not a fully reviewed production welfare service.
+
+The existing sandbox is solely for testing, with clearly simulated records. Do not use sandbox records or test receipts as real impact. Live mode does not use the sandbox code 4821.
+
+## Authentication
+
+Hosted API uses the Site's trusted authenticated visitor identity; localStorage or request-body roles are never accepted. Sign in using the platform's top-level `/signin-with-chatgpt?return_to=/` path if necessary. With no identity the live API returns 401. Existing private site audience remains unchanged; an invitation to join a workspace is **not** permission to access a private website. For a real pilot, the owner must separately authorize site access for actual participants.
+
+Development only: start Node on the machine's loopback interface with `MADADMESH_DEV_LIVE=1` and a local `NETWORK_CODE_PEPPER` (at least 24 chars). The local development identity is `local-workspace-owner`; optionally send `X-MadadMesh-Dev-User` for testing separate users **only in this mode**. These local identities are not real authentication. Use Vite at 5174 and Node 5173 with same-origin proxy for `/api` (`changeOrigin: false`).
+
+## Basic endpoints
+
+| Method | Path | Input |
+|---|---|---|
+| GET | /api/network/status | — |
+| GET | /api/network/workspaces | — |
+| POST | /api/network/workspaces | `{"name":"your actual workspace name"}` |
+| GET | /api/network/workspaces/:workspaceId | — |
+| POST | /api/network/workspaces/:workspaceId/join | `{"inviteCode":"one-time code provided by workspace admin"}` |
+| POST | /api/network/workspaces/:workspaceId/actions | action envelope below |
+| GET | /api/network/workspaces/:workspaceId/report | authorized admin/sponsor/observer aggregate CSV |
+
+Creation and GET/join/action response: `{ revision, workspace }`; action adds `result`. Workspace includes its current `member: {id,role,entityId}` (server authorized), `providers`, `riders`, `requests`, `allocations`, `missions`, `pledges`, `sponsorshipOptions`, `impact`, `events`, `categories`, `zones`. Arrays are role-filtered and may be empty. A rider sees only assigned mission and necessary provider names; a citizen sees only their own request; a sponsor sees open pledges and aggregate impact; an observer sees only aggregate impact. Do not assume all arrays are visible to every role.
+
+Actions require current `revision` and a **unique** command ID, generated once per user action. On 409, refresh GET and ask user to retry if the action is still needed, rather than overwrite newer data. On duplicate action, refresh, do not recreate it.
+
+```js
+async function action(workspaceId, revision, action, payload) {
+  const response = await fetch('/api/network/workspaces/' + workspaceId + '/actions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision, commandId: crypto.randomUUID(), action, payload }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status, result });
+  return result;
+}
+```
+
+Never send a provider ID, role claim, delivery fee or receipt code as if it were a credential outside its specific action. On successful requests replace local React state with server response; do not mutate live records in LocalStorage. Keep LocalStorage for theme/device preferences, not live transactions. Poll GET periodically while active and refresh on foreground; this is persistent concurrent state, not a WebSocket implementation.
+
+## Actions
+
+| Action | Permission | Payload fields |
+|---|---|---|
+| provider.create | admin | name, zone |
+| provider.approve | admin | providerId, approved (boolean; coordinator approval, not an external verification) |
+| rider.create | admin | name (display name), zone |
+| member.invite | admin | role (citizen/provider/rider/sponsor/observer), entityId (required for provider/rider) |
+| member.revoke | admin | memberId |
+| stock.set | owner admin / assigned provider | providerId, category, quantity (actual on-hand integer) |
+| request.create | admin / citizen | category, quantity, zone, publicHub (public community handoff point), description (optional), neededBy (optional **future ISO timestamp with timezone**) |
+| request.match | requesting member / admin | requestId |
+| request.cancel | requesting member / admin | requestId (only before dispatch) |
+| allocation.decide | assigned provider / coordinating admin | allocationId, accept (boolean). Decline releases reserved stock and attempts fallback. |
+| mission.dispatch | admin | requestId, riderId, deliveryFeePkr (optional agreed quote, not earnings) |
+| mission.cancel | admin | missionId (only before pickup) |
+| mission.accept | assigned rider | missionId |
+| mission.pickup | assigned rider | missionId (subtracts picked quantities from on-hand stock) |
+| sponsor.pledge | sponsor | missionId, amountPkr (integer; cannot exceed remaining quote; no payment processing) |
+| sponsor.cancelPledge | pledging sponsor | pledgeId (before delivery) |
+| delivery.issueCode | requesting member only, after pickup | missionId |
+| delivery.verify | assigned rider | missionId, code (six-digit **string**) |
+
+Creator admin must first register actual providers and riders, approve providers, invite real participants with one-time role codes, and have them sign in and join. Matching only uses approved active providers with a registered provider member and actual stock. Dispatch needs full accepted allocation and an available rider with registered membership. Receipt code is returned only once to the requesting member, expires after 30 minutes, is hashed with private pepper and limited to five failed attempts. Ask the requesting member to regenerate if expired or locked. The rider cannot see the code in GET. No real payments or external messages are sent by the system.
+
+Actual live categories: `ration packs`, `bottled water`, `hygiene kits`, `blankets`, `school kits`. Quantities refer to units of the selected category; **never sum unlike units** as if they were equivalent. All impact counts derive from workspace transactions. No medical, perishable or hazardous inventory. Only public community handoff points, not private home addresses or sensitive identity documents.
+
+## Suggested React integration
+
+1. Display Live Workspace on landing; if 401, offer Sign in. If empty membership list, show **Create your workspace** / **Join with invitation**.
+2. Render role-based views based on server-supplied member role; don't allow arbitrary role switching in live mode. Admin registers providers/riders, approves and issues invitations. Authorized provider enters actual stock, citizen requests essentials, sponsor records funding pledges, rider accepts and verifies.
+3. Use server revision + action envelope and update state from server. Handle 400/401/403/409/503 errors specifically and explain conflicts.
+4. Customer receipt code shown only once to requesting member; never store the code in LocalStorage, console logs or analytics. Display expiry; rider input accepts six digits, not sandbox 4821.
+5. Download aggregate live reports from `/report` for allowed roles. Label delivery-fee quote and sponsorship-pledge amount; no revenue or payout claim.
+6. Keep existing sandbox under a separate explicitly labeled developer/testing route. Do not show synthetic figures as public stats or populate live tables with example records.
+7. Build `npm --prefix ui run build` to `ui/dist`, run root `npm test` and `npm run build:worker`. The worker build now automatically packages React output when present; otherwise uses prior frontend.
+
+## Operational limitations
+
+Cloudflare D1 stores bounded pilot workspaces with optimistic revision checks; one workspace per member role is supported through invitations. Real site access, consent, proper organization verification, accessibility/usability review, legal/security/privacy review, wider-scale transactional database design, exact route planning, and real payment integrations remain future operational requirements. Pilot data should contain no beneficiary contact details or sensitive information. Separate actual provider approval from claims of independent external verification.
