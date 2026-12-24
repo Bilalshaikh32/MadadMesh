@@ -8,7 +8,7 @@ The existing sandbox is solely for testing, with clearly simulated records. Do n
 
 ## Authentication
 
-Hosted API uses the Site's trusted authenticated visitor identity; localStorage or request-body roles are never accepted. Sign in using the platform's top-level `/signin-with-chatgpt?return_to=/` path if necessary. With no identity the live API returns 401. Existing private site audience remains unchanged; an invitation to join a workspace is **not** permission to access a private website. For a real pilot, the owner must separately authorize site access for actual participants.
+Hosted API uses the Site's trusted authenticated visitor identity; localStorage or request-body roles are never accepted. Sign in using the platform's top-level `/signin-with-chatgpt?return_to=/` path if necessary. With no identity the live API returns 401. The hosted public landing page is accessible to anyone, but an invitation to join a workspace is still needed for role-authorized participation in an existing network. Sign-in establishes identity, not membership.
 
 Development only: start Node on the machine's loopback interface with `MADADMESH_DEV_LIVE=1` and a local `NETWORK_CODE_PEPPER` (at least 24 chars). The local development identity is `local-workspace-owner`; optionally send `X-MadadMesh-Dev-User` for testing separate users **only in this mode**. These local identities are not real authentication. Use Vite at 5174 and Node 5173 with same-origin proxy for `/api` (`changeOrigin: false`).
 
@@ -76,7 +76,7 @@ Actual live categories: `ration packs`, `bottled water`, `hygiene kits`, `blanke
 3. Use server revision + action envelope and update state from server. Handle 400/401/403/409/503 errors specifically and explain conflicts.
 4. Customer receipt code shown only once to requesting member; never store the code in LocalStorage, console logs or analytics. Display expiry; rider input accepts six digits, not sandbox 4821.
 5. Download aggregate live reports from `/report` for allowed roles. Label delivery-fee quote and sponsorship-pledge amount; no revenue or payout claim.
-6. Keep existing sandbox under a separate explicitly labeled developer/testing route. Do not show synthetic figures as public stats or populate live tables with example records.
+6. Keep the sandbox only in local developer/testing workflows. The hosted production release redirects /sandbox to the real workspace and does not serve the simulation assets. Do not show synthetic figures or populate live tables with example records.
 7. Build `npm --prefix ui run build` to `ui/dist`, run root `npm test` and `npm run build:worker`. The worker build now automatically packages React output when present; otherwise uses prior frontend.
 
 ## Operational limitations
