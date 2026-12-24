@@ -29,23 +29,26 @@
 - [x] v0.5 live network backend: empty workspaces, roles/invitations, durable database adapter, actual stock, receipt verification, sponsor pledges, real aggregate reporting (local/SQL tests)
 - [x] Private hosted D1 migration and revision smoke check passed (HTTP 200), anonymous workspace access rejected (401)
 - [x] Functional Live Workspace portal at /live, verified local browser create/provider/stock/request and persisted reload
-- [ ] Integrate polished React Live Workspace UI and retest combined app
+- [x] Integrate polished React Live Workspace UI and retest combined app (v0.6; React build, local browser onboarding/intake, 28 backend tests, hosted D1 smoke passed)
 - [ ] Public demo access and final hackathon submission
 - [ ] Real organization onboarding, real pilot operational review and external payment processing
 
 ## Live Workspace
-Open the hosted root or /live for authenticated real workspace operations. The separate /sandbox route is for developer simulations only. See [Live Network API](LIVE_NETWORK_API.md) for role-based operation and onboarding.
+Open the [hosted React app](https://madadmesh-codestorm.distinctferret64.chatgpt.site) or /live fallback for authenticated real workspace operations. Hosted access is currently owner-private. The separate /sandbox route is for developer simulations only. See [Live Network API](LIVE_NETWORK_API.md) for role-based operation and onboarding.
 
 ## Run locally
-- Install Node.js 20+ (no external runtime dependencies).
+
+For the React application, follow [UI setup](ui/README.md). The commands below run the Node backend and original sandbox.
+- Install Node.js 20.19+ or 22.12+ for Vite 7. The Node backend has no external runtime dependencies; install the React dependencies with `npm ci --prefix ui`.
 - `npm start` and open `http://localhost:5173`.
 - `npm test` runs automated matching and fulfillment tests.
 
 ## Smart Intake (optional live Gemini)
 
-Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend branch awaits combined deployment. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
+Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; an initial hosted timeout was resolved on re-check. Private hosted v0.3.2 returned HTTP 200 with `source: gemini`, 30 packs, Lyari, 04:30. The v0.4 backend is merged and v0.6 React frontend is deployed. The UI continues to label local fallback accurately. Do not enter personal data in the demo.
 
 ## Demonstrate in 90 seconds
+Use the explicitly simulated /sandbox route for this repeatable demonstration. The real workspace starts empty.
 1. Dashboard shows a fictional Lyari request for 30 sealed ration packs.
 2. Click **Match supply**, which reserves inventory across two nearby providers.
 3. Open **Provider inventory**, decline the first provider. It releases stock and automatically reallocates to eligible alternatives. Approve all pending reservations.
@@ -57,14 +60,16 @@ See [Live Network API](LIVE_NETWORK_API.md) for the real empty-start workflow an
 
 ## Architecture
 - `engine.js`: deterministic matching, reservation accounting, provider acceptance/rejection, dispatch, delivery verification and derived statistics.
-- `app.js`: role-switchable UI (citizen, provider, rider, coordination dashboard), localStorage persistence.
+- `ui/`: React/TypeScript/Vite role-authorized frontend with real API, server-derived reports, and responsive navigation.
+- `network-api.js`, `network-engine.js`, `network-store-d1.js`: authenticated workspace transactions, role filters, persistent state, revision checks and receipt verification.
+- `app.js`: simulated role-switchable UI (citizen, provider, rider, coordination dashboard), localStorage persistence.
 - `styles.css`: responsive dashboard and mobile-friendly design.
 - `server.js`: dependency-free development server.
 - `intake.js`: deterministic Urdu/Roman Urdu/English request extraction and validation.
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
-- `tests/`: 25 tests covering allocation, fulfillment, validation, API safety, redaction, Gemini mocks, and impact reporting.
+- `tests/`: 28 tests covering allocation, fulfillment, live role authorization, persistence, concurrency, validation, API safety, redaction, Gemini mocks, and impact reporting.
 
-All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The separate live workspace API uses role-authorized persistent state; it has no pre-populated organizations or payments and still requires frontend integration and real pilot onboarding. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; a combined v0.4 deployment is pending. AI assistance must be disclosed in the final hackathon submission.
+All pre-populated sandbox provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. The legacy sandbox is browser-local and simulated. The live workspace uses role-authorized persistent state through the React frontend; it has no pre-populated organizations or payments and still requires real pilot onboarding. The sandbox has a fixed demonstration code. The live workspace uses server-generated expiring single-use six-digit codes, authorization, audit events, and revision-checked reservations; a production rollout still requires security and privacy review. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; private hosted v0.3.2 Gemini smoke verification passed; the later integrated backend and React UI are deployed. AI assistance must be disclosed in the final hackathon submission.
 
 ## Pilot proposal
 Pilot with two welfare providers, one local retailer and a small rider network. Use sealed ration packs first, measure request fulfillment, cancellation rate, time to delivery, remaining unmet demand and cost per completed delivery. Expand to additional essentials only with suitable handling and safety procedures. Residents pay nothing for aid; institutions can pay for coordination and reporting, sponsors fund transparent delivery fees.
