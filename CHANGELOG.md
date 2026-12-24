@@ -80,3 +80,10 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - Created the visual proposal, workflow infographic, and AI-generated illustrative use-case art.
 - Identified initial pilot scope and intended stakeholders with source-grounded research.
 - Gemini-powered intake module is planned and not integrated yet.
+
+## 0.8.0 — Public engagement and operational tracking
+- Full public guest website with purpose, workflow, participant paths and opt-in aggregate activity. No invented impact or sample organizations.
+- Authenticated role applications with a coordinator approval queue; private invitations remain available. Coordinator-created providers are preapproved but sign-in and invitation still bind access.
+- Guest contribution intentions split by essential category, delivery fees or operations; optional consented email, bounded admin inbox, no payment processing. No funds are represented as collected.
+- Mission-scoped, consented foreground device GPS; role-filtered point and optional street map, provider handoff attestations, pickup and recipient verification timeline. Sponsor sees only own pledge progress; observer sees aggregate oversight.
+- Public directory and applicant/donor APIs use durable workspace data and CAS updates. Existing private workspaces stay private until the coordinator enables public registration.
