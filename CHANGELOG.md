@@ -2,6 +2,12 @@
 
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
+## 0.3.0 — Smart Intake (00:58 PKT)
+- Added multilingual description-to-form autofill with missing-field validation and explicit human confirmation.
+- Implemented local fallback and a server-side Gemini structured-output adapter, tested with mocked responses; live API credentials and verification are pending.
+- Hardened local server to serve only intended static files and handle the intake endpoint.
+- Thirteen automated tests pass.
+
 ## 0.2.0 — UI refresh (00:09 PKT)
 - Redesigned the coordination dashboard with supply/need network visualization, fulfillment pipeline, KPI cards, and responsive layout.
 - Published the second private hosted prototype.

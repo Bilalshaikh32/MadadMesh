@@ -27,7 +27,7 @@ Citizens receive free aid access; NGOs and institutions coordinate resources; re
 - Browser-based prototype with simulated data, role switching and localStorage
 - Multi-provider allocation, fallback, provider decisions, rider mission state machine, demo delivery confirmation and calculated dashboard statistics
 - Six automated core tests passing
-- Planned: Gemini-powered Urdu / Roman Urdu / English intake, with human confirmation before creating a request
+- Implemented: Urdu / Roman Urdu / English Smart Intake with local fallback and a mock-tested Gemini server adapter; live Gemini API configuration and validation are pending
 - Production readiness: secure shared backend with authentication, transactional reservations, verified partners, real delivery confirmation and privacy review
 
 ## Research
@@ -39,4 +39,4 @@ Citizens receive free aid access; NGOs and institutions coordinate resources; re
 
 [Download full concept brief (PDF)](docs/proposal.pdf)
 
-**AI disclosure:** AI-assisted coding, ideation, writing and concept illustration were used during the hackathon. The Gemini intake integration is a planned feature until implemented and tested. All data in the current prototype is synthetic.
+**AI disclosure:** AI-assisted coding, ideation, writing and concept illustration were used during the hackathon. The Gemini adapter is implemented and mock-tested, but the live API has not yet been verified. All data in the current prototype is synthetic.
