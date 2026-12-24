@@ -87,3 +87,9 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - Guest contribution intentions split by essential category, delivery fees or operations; optional consented email, bounded admin inbox, no payment processing. No funds are represented as collected.
 - Mission-scoped, consented foreground device GPS; role-filtered point and optional street map, provider handoff attestations, pickup and recipient verification timeline. Sponsor sees only own pledge progress; observer sees aggregate oversight.
 - Public directory and applicant/donor APIs use durable workspace data and CAS updates. Existing private workspaces stay private until the coordinator enables public registration.
+
+## 0.8.1 — Email/password access
+- Public homepage always opens in guest presentation mode. Sign in / Register leads to a separate participant role selector and traditional email/password form. Coordinator panel is accessed separately at /admin.
+- Durable account and expiring session records in D1. Salted PBKDF2 with server-only pepper, opaque hashed session tokens, secure HttpOnly cookie, origin checks and bounded login attempts. Existing hosting identities remain supported for authorized existing coordinators.
+- No self-granted role: account registration establishes an identity only; existing coordinator application approval remains required. Admin workspace creation requires a private setup code.
+- Email addresses are account identifiers, not verified inbox ownership; outbound email verification and password reset require an approved transactional email provider and are not enabled.
