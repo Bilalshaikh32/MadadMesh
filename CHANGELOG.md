@@ -2,6 +2,13 @@
 
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
+## 0.3.2 — Gemini API credential and live testing (01:28 PKT)
+- Configured a dedicated free-tier Gemini key as a redacted server secret; no billing was enabled and no key committed.
+- Direct Gemini 3.8 Flash `generateContent` returned HTTP 200 with expected synthetic quantity, neighborhood and time.
+- Migrated the server adapter to the working `generateContent` method, with structured JSON, low thinking, validation and a 25-second server timeout.
+- Added opt-in `npm run test:live` and retained 13 passing automated tests.
+- Full hosted Gemini smoke test timed out before HTTP response; local rules fallback remains available and explicitly labeled.
+
 ## 0.3.1 — End-to-end QA and status polish (01:07 PKT)
 - Verified the complete local browser workflow with 30 packs fulfilled and Rs 180 simulated rider earnings, including invalid delivery code rejection.
 - Confirmed the hosted landing page and intake endpoints respond correctly; Gemini remains unconfigured.

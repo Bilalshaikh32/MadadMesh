@@ -20,7 +20,9 @@
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
 - [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
 - [x] Private hosted HTTP smoke tests: home page, intake status, valid and invalid input
-- [ ] Live Gemini API verification with a configured server secret
+- [x] Dedicated free-tier Gemini key configured as hosted server secret
+- [x] Direct Gemini 3.8 Flash API request returned HTTP 200 and the expected structured fields
+- [ ] Full hosted Gemini intake response verification (network timeout; deterministic fallback remains working)
 - [ ] Public demo access and final hackathon submission
 - [ ] Production backend, real organizations, authenticated roles and real pilot validation
 
@@ -31,7 +33,7 @@
 
 ## Smart Intake (optional live Gemini)
 
-Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google AI Studio structured output (https://ai.google.dev/gemini-api/docs/structured-output). Do not enter personal data in the demo.
+Open Request aid, choose Try an example, then Autofill request. Review the fields and confirm manually. The prototype falls back to a clearly labeled local parser when Gemini is unconfigured or unavailable. To enable live Gemini on your development server, configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables privately before running `npm start`; never expose keys in the browser or GitHub. API integration uses Google Gemini 3.8 Flash `generateContent` structured output (https://ai.google.dev/gemini-api/docs/structured-output). Run `npm run test:live` with a private key for the opt-in actual API smoke test. A direct synthetic request returned HTTP 200 and extracted 30 packs, Lyari and 04:30; the full hosted request timed out, so the UI continues to label local fallback accurately. Do not enter personal data in the demo.
 
 ## Demonstrate in 90 seconds
 1. Dashboard shows a fictional Lyari request for 30 sealed ration packs.
@@ -49,7 +51,7 @@ Open Request aid, choose Try an example, then Autofill request. Review the field
 - `gemini-handler.js`: server-side Gemini structured extraction adapter; requires private runtime secret.
 - `tests/`: 13 tests covering allocation, fulfillment, input extraction, validation and a mocked Gemini response.
 
-All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. A single browser shares the demo state; not a multiuser production system. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini requires a server-side API key and has not been verified. AI assistance must be disclosed in the final hackathon submission.
+All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. A single browser shares the demo state; not a multiuser production system. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Smart Intake currently supports a local rules-based parser; the Gemini server adapter is implemented and mock-tested, but live Gemini has a dedicated hosted key configured and a direct real response verified; full hosted end-to-end Gemini verification remains pending due to timeout. AI assistance must be disclosed in the final hackathon submission.
 
 ## Pilot proposal
 Pilot with two welfare providers, one local retailer and a small rider network. Use sealed ration packs first, measure request fulfillment, cancellation rate, time to delivery, remaining unmet demand and cost per completed delivery. Expand to additional essentials only with suitable handling and safety procedures. Residents pay nothing for aid; institutions can pay for coordination and reporting, sponsors fund transparent delivery fees.
