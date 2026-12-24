@@ -1,2 +1,52 @@
-# MadadMesh
-CodeStorm Karachi 2026 | Intelligent community aid coordination, inventory matching, sponsored delivery and verified fulfillment.
+# MadadMesh — Help, connected.
+
+> CodeStorm Karachi 2026 · Khidmat Track · Hackathon prototype
+
+**One request. The right resources. Proof of delivery.**
+
+![Project concept](docs/concept.png)
+
+[Project idea and research](PROJECT_IDEA.md) · [Visual proposal PDF](docs/proposal.pdf) · [Development log](CHANGELOG.md)
+
+## Current development status
+
+- [x] Project concept, competition track and initial pilot scope
+- [x] Four role-based views: citizen, provider, rider, coordination dashboard
+- [x] Quantity-aware matching and automatic fallback on declined reservations
+- [x] Sponsored delivery mission flow and demo confirmation
+- [x] Dynamic dashboard, network schematic and activity ledger
+- [x] Six automated logic tests passing
+- [x] Private hosted prototype and UI refresh
+- [ ] Gemini smart intake integration and live end-to-end test
+- [ ] Public demo access and final hackathon submission
+- [ ] Production backend, real organizations, authenticated roles and real pilot validation
+
+## Run locally
+- Install Node.js 20+ (no external runtime dependencies).
+- `npm start` and open `http://localhost:5173`.
+- `npm test` runs automated matching and fulfillment tests.
+
+## Demonstrate in 90 seconds
+1. Dashboard shows a fictional Lyari request for 30 sealed ration packs.
+2. Click **Match supply**, which reserves inventory across two nearby providers.
+3. Open **Provider inventory**, decline the first provider. It releases stock and automatically reallocates to eligible alternatives. Approve all pending reservations.
+4. Dashboard → **Dispatch rider**. In Rider missions, accept, pick up and verify the delivery using demo code **4821**.
+5. Return to Dashboard. Delivered packs, completed missions, earnings and stock update based on state transitions. Reset from the sidebar on desktop or browser storage to repeat.
+
+## Architecture
+- `engine.js`: deterministic matching, reservation accounting, provider acceptance/rejection, dispatch, delivery verification and derived statistics.
+- `app.js`: role-switchable UI (citizen, provider, rider, coordination dashboard), localStorage persistence.
+- `styles.css`: responsive dashboard and mobile-friendly design.
+- `server.js`: dependency-free development server.
+- `tests/core.test.js`: tests allocation, reservation, fallback, dispatch, double reservation/tampering and validation.
+
+All provider names, requests, riders, prices and metrics are fictional demo data. Zones use approximate distances rather than routing. A single browser shares the demo state; not a multiuser production system. Verification code is deliberately visible in demo mode; production needs server-generated single-use codes, authentication and authorization, audit and server-side transactional stock reservations. No real aid claims, partners, payouts or personal data. Gemini intake integration is planned separately and is not yet integrated. AI assistance must be disclosed in the final hackathon submission.
+
+## Pilot proposal
+Pilot with two welfare providers, one local retailer and a small rider network. Use sealed ration packs first, measure request fulfillment, cancellation rate, time to delivery, remaining unmet demand and cost per completed delivery. Expand to additional essentials only with suitable handling and safety procedures. Residents pay nothing for aid; institutions can pay for coordination and reporting, sponsors fund transparent delivery fees.
+
+## Research grounding
+- WFP/FAO, Dec 2026: https://www.wfp.org/news/food-insecurity-remains-major-concern-pakistan-fao-and-wfp-warn — national rural data, not a Karachi estimate.
+- UNICEF Pakistan NNS 2018: https://www.unicef.org/pakistan/reports/national-nutrition-survey-2018-full-report-3-volumes-key-findings-report — historical nutrition data.
+- Saylani Mobile Dastarkhwan: https://saylaniwelfare.com/services/food/mobile-dastarkhwan — existing outreach program and potential pilot fit; no partnership implied.
+- Rizq Bachao: https://rizq.org/our-work/food-access-and-nutrition/rizq-bachao/ — existing traceable food recovery; MadadMesh focuses on cross-provider capacity and delivery workflows.
