@@ -15,10 +15,12 @@
 - [x] Quantity-aware matching and automatic fallback on declined reservations
 - [x] Sponsored delivery mission flow and demo confirmation
 - [x] Dynamic dashboard, network schematic and activity ledger
-- [x] Six automated logic tests passing
+- [x] 13 automated tests passing
 - [x] Private hosted prototype and UI refresh
 - [x] Smart Intake UI, local multilingual rules, validation and Gemini server adapter (mock-tested)
-- [ ] Live Gemini API verification with a configured server secret; browser end-to-end test
+- [x] Local browser end-to-end test: request, fallback, pickup, invalid/valid delivery verification and updated impact totals
+- [x] Private hosted HTTP smoke tests: home page, intake status, valid and invalid input
+- [ ] Live Gemini API verification with a configured server secret
 - [ ] Public demo access and final hackathon submission
 - [ ] Production backend, real organizations, authenticated roles and real pilot validation
 
