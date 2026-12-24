@@ -1,0 +1,35 @@
+// Worker runtime source. Built into a single module by build-worker.mjs.
+// Platform identity and site audience remain separate; anonymous demos use local rules.
+import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';
+import {parseGeminiIntake,DEFAULT_GEMINI_MODEL} from './gemini-handler.js';
+const responseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+const sendJSON=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...responseHeaders,'Content-Type':'application/json; charset=utf-8'}});
+const methodNotAllowed=(allowed)=>new Response(JSON.stringify({error:'Method not allowed.'}),{status:405,headers:{...responseHeaders,Allow:allowed,'Content-Type':'application/json; charset=utf-8'}});
+const notFound=()=>new Response('Not found',{status:404,headers:responseHeaders});
+async function boundedBody(request){if(!request.body)return '';const reader=request.body.getReader();const chunks=[];let length=0;try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>MAX_INTAKE_BYTES){await reader.cancel();throw new RangeError('Input too long.')}chunks.push(value)}}finally{reader.releaseLock()}const data=new Uint8Array(length);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}return new TextDecoder().decode(data);}
+function tokenMatches(expected,given){if(!expected)return false;let mismatch=expected.length^given.length;for(let i=0;i<expected.length;i++)mismatch|=expected.charCodeAt(i)^(given.charCodeAt(i)||0);return mismatch===0;}
+export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async fetch(request,env={}){
+ const url=new URL(request.url);const path=url.pathname;const authenticated=!!request.headers.get('oai-authenticated-user-id');
+ if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,authenticated)):methodNotAllowed('GET');
+ if(path==='/api/intake/smoke'){
+  if(request.method!=='POST')return methodNotAllowed('POST');
+  if(!tokenMatches(env.GEMINI_SMOKE_TOKEN||'',request.headers.get('X-MadadMesh-Smoke-Token')||''))return notFound();
+  if(!env.GEMINI_API_KEY)return sendJSON({pass:false,configured:false},503);
+  let upstreamStatus=null,upstreamCode=null;
+  try{const answer=await parseGeminiIntake('Lyari mein 30 ration packs chahiye 04:30 tak',env,async(...args)=>{const response=await fetcher(...args);upstreamStatus=response.status;if(!response.ok){const parsed=await response.clone().json().catch(()=>({}));let code=parsed?.error?.status;upstreamCode=typeof code==='string'&&/^[A-Z_]+$/.test(code)?code:'UNKNOWN';}return response});const pass=answer.source==='gemini'&&answer.category==='Ration packs'&&answer.quantity===30&&answer.zone==='Lyari'&&answer.deadline==='04:30';return sendJSON({pass,source:answer.source,model:env.GEMINI_MODEL||DEFAULT_GEMINI_MODEL,quantity:answer.quantity,zone:answer.zone,deadline:answer.deadline,upstreamStatus},pass?200:502)}catch(e){return sendJSON({pass:false,configured:true,upstreamStatus,upstreamCode,transportError:upstreamStatus===null?String(e?.name||'Error'):null},502)}
+ }
+ if(path==='/api/intake'){
+  if(request.method!=='POST')return methodNotAllowed('POST');
+  const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)return sendJSON({error:'Cross-origin requests are not accepted.'},403);
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return sendJSON({error:'Expected application/json.'},415);
+  if(Number(request.headers.get('Content-Length'))>MAX_INTAKE_BYTES)return sendJSON({error:'Input too long.'},413);
+  let obj;try{const raw=await boundedBody(request);obj=JSON.parse(raw)}catch(e){return e instanceof RangeError?sendJSON({error:'Input too long.'},413):sendJSON({error:'Invalid JSON request.'},400)}
+  if(!validateIntakeRequest(obj))return sendJSON({error:'Enter 1–400 characters.'},400);
+  return sendJSON(await resolveIntake(obj.text,{env,fetcher,allowGemini:authenticated}));
+ }
+ if(path.startsWith('/api/'))return notFound();
+ if(request.method!=='GET'&&request.method!=='HEAD')return methodNotAllowed('GET, HEAD');
+ const asset=assets[path==='/index.html'?'/':path];if(!asset)return notFound();
+ const body=request.method==='HEAD'?null:Uint8Array.from(atob(asset.base64),ch=>ch.charCodeAt(0));
+ return new Response(body,{headers:{...responseHeaders,'Content-Type':asset.type}});
+}};}

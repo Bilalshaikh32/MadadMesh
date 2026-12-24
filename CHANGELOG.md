@@ -2,6 +2,13 @@
 
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
+## 0.4.0 — Backend stability and report exports (02:00 PKT)
+- On the separate backend branch, preserved existing UI/engine contracts and added a 25-test suite.
+- Redacts common contact/ID patterns, checks ambiguous or conflicting AI extraction, validates API input, and labels local fallback honestly.
+- Added transaction-derived impact report and CSV exports for NGO/CSR/coordination demos.
+- Added reusable Worker build from merged frontend and backend source, supporting optimized static assets.
+- Private hosted v0.3.2 Gemini re-check passed with source `gemini` and HTTP 200. v0.4 awaits the UI merge and deployment.
+
 ## 0.3.2 — Gemini API credential and live testing (01:28 PKT)
 - Configured a dedicated free-tier Gemini key as a redacted server secret; no billing was enabled and no key committed.
 - Direct Gemini 3.8 Flash `generateContent` returned HTTP 200 with expected synthetic quantity, neighborhood and time.
