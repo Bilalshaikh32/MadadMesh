@@ -2,6 +2,13 @@
 
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
+## 0.5.0 — Persistent live workspace backend (02:30 PKT)
+- Empty real workspace state, signed-in member roles, single-use invitations, coordinator approval, actual stock by essential category, matching and provider fallback.
+- Optimistic database revisions and duplicate command detection; explicitly authorized rider pickup, one-time hashed receipt codes with expiry and attempt limits.
+- Sponsor commitments recorded as pledges only, never simulated or processed payments; aggregate actual transaction CSV.
+- Separate legacy sandbox; React build and Live Workspace API contract ready for integration.
+- 28 tests pass, including a full multi-member API workflow and SQLite migration/CAS verification.
+
 ## 0.4.0 — Backend stability and report exports (02:00 PKT)
 - On the separate backend branch, preserved existing UI/engine contracts and added a 25-test suite.
 - Redacts common contact/ID patterns, checks ambiguous or conflicting AI extraction, validates API input, and labels local fallback honestly.

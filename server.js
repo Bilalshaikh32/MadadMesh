@@ -3,6 +3,8 @@ import {readFile,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';
+import {handleNetwork} from './network-api.js';
+import {FileLiveStore} from './network-store-node.js';
 const root=fileURLToPath(new URL('.',import.meta.url));
 const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/engine.js':'engine.js','/intake.js':'intake.js','/styles.css':'styles.css'};
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.avif':'image/avif','.gif':'image/gif','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
@@ -19,9 +21,19 @@ async function safeAsset(path,siteRoot){
  const assetRoot=resolve(siteRoot,'assets');const candidate=resolve(assetRoot,rel);
  try{const actual=await realpath(candidate);const actualRoot=await realpath(assetRoot);const actualSite=await realpath(siteRoot);return actualRoot===resolve(actualSite,'assets')&&actual.startsWith(actualRoot+sep)?actual:null;}catch{return null;}
 }
-export function createHandler({env=process.env,fetcher=globalThis.fetch,siteRoot=root}={}){
+export function createHandler({env=process.env,fetcher=globalThis.fetch,siteRoot=root,networkStore,identityProvider}={}){
+ const localDev=env.MADADMESH_DEV_LIVE==='1'&&env.NODE_ENV!=='production';
+ const store=networkStore||(localDev?new FileLiveStore(resolve(siteRoot,'.data/live-network.json')):null);
  return async function handle(req,res){
   let path;try{path=new URL(req.url,'http://localhost').pathname}catch{return json(res,400,{error:'Invalid URL.'})}
+  if(path==='/api/network'||path.startsWith('/api/network/')){
+   const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress);
+   const identity=identityProvider?await identityProvider(req):(localDev&&loopback?String(req.headers['x-madadmesh-dev-user']||'local-workspace-owner').slice(0,100):null);
+   let body; if(req.method==='POST'){const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>8192)return json(res,413,{error:'Request body too large.'});chunks.push(chunk)}body=Buffer.concat(chunks)}
+   const h=new Headers();for(const [key,val] of Object.entries(req.headers)){if(typeof val==='string')h.set(key,val)}
+   const host=req.headers.host||'localhost';const webRequest=new Request('http://'+host+req.url,{method:req.method,headers:h,...(body?{body}: {})});
+   const response=await handleNetwork(webRequest,{store,identity,pepper:env.NETWORK_CODE_PEPPER,devMode:localDev});res.writeHead(response.status,Object.fromEntries(response.headers.entries()));return res.end(await response.text());
+  }
   if(path==='/api/intake/status'){
    if(req.method!=='GET')return methodNotAllowed(res,'GET');
    return json(res,200,intakeStatus(env));
@@ -44,5 +56,5 @@ export function createHandler({env=process.env,fetcher=globalThis.fetch,siteRoot
 }
 export const handle=createHandler();
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const port=Number(process.env.PORT)||5173;http.createServer(handle).listen(port,'0.0.0.0',()=>console.log(`MadadMesh ready: http://localhost:${port}`));
+ const port=Number(process.env.PORT)||5173;http.createServer(handle).listen(port,process.env.MADADMESH_DEV_LIVE==='1'?'127.0.0.1':'0.0.0.0',()=>console.log(`MadadMesh ready: http://localhost:${port}`));
 }
