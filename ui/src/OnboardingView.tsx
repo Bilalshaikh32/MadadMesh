@@ -109,7 +109,7 @@ export function AdminApplications({w,act,busy}:{w:Workspace&{onboarding?:AdminDa
   const pending=data.applications.filter(a=>a.status==='pending');
   const reviewed=data.applications.filter(a=>a.status!=='pending').sort((a,b)=>(b.reviewedAt||b.createdAt).localeCompare(a.reviewedAt||a.createdAt));
   const [copied,setCopied]=useState(false);
-  const shareUrl=window.location.origin+'/?apply=citizen&workspace='+encodeURIComponent(w.id);
+  const shareUrl=window.location.origin+'/login?role=citizen&workspace='+encodeURIComponent(w.id);
   return <section className="card mm-onboard mm-onboard-admin"><header className="card-head"><div><h2><ShieldCheck size={21}/> Registration & access</h2><p>Review applications from real authenticated accounts. Private invitations remain available for manually registered participants.</p></div><span className={'tag '+(data.registrationOpen?'good':'neutral')}>{data.registrationOpen?'Open':'Private'}</span></header>
     <div className="card-body">
       <div className="mm-onboard-toggle"><div><strong>Accept public applications</strong><p>Opening registration lists this network’s name and approved aggregate impact publicly. Applicants cannot enter a workspace until you approve their role.</p></div>
