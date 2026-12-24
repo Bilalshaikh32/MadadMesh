@@ -1,1 +1,84 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a5549"><title>MadadMesh — Help, connected.</title><link rel="stylesheet" href="styles.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="#dashboard"><span class="mark">✳</span><span>madad<span class="accent">mesh</span><small>HELP, CONNECTED.</small></span></a><p class="side-label">WORKSPACE</p><nav id="nav"></nav><div class="side-footer"><span class="dot"></span> Demo mode · Karachi<br><small>All records are simulated</small><button class="outline" id="reset">Reset demo</button></div></aside><main><header class="top"><div><span class="eyebrow">CODESTORM KARACHI · KHIDMAT</span><h1 id="title">Coordination dashboard</h1></div><span class="badge"><span class="dot"></span> Live demo</span></header><div id="content" aria-live="polite"></div><footer>MadadMesh prototype · Designed for dignified access · No real beneficiary information</footer></main></div><div id="toast" role="status"></div><script type="module" src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1f2e">
+  <title>MadadMesh — Field Operations &amp; Aid Coordination</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to main content</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <a class="brand" href="#dashboard" aria-label="MadadMesh home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+              <path d="M5 14h18M14 5v18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M8.5 8.5l11 11M19.5 8.5l-11 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+              <circle cx="14" cy="14" r="3.4" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>madad<span>mesh</span></strong>
+            <small>AID COORDINATION · KHI</small>
+          </span>
+        </a>
+        <button type="button" class="mobile-reset-btn" data-action="reset-demo">Reset</button>
+        <span class="mobile-sim-tag">Simulated</span>
+      </div>
+
+      <p class="side-label">OPERATIONS</p>
+      <nav id="nav" aria-label="Primary views"></nav>
+
+      <div class="side-footer">
+        <div class="sim-card">
+          <div class="sim-status">
+            <span class="sim-dot" aria-hidden="true"></span>
+            <strong>Prototype · Simulated</strong>
+          </div>
+          <p>All providers, stock, fees, and requests are synthetic Karachi demo records.</p>
+          <div class="demo-code-line">
+            <span>Demo delivery code</span>
+            <code>4821</code>
+          </div>
+        </div>
+        <button class="btn-rail-reset" id="reset" type="button">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M4.2 10a5.8 5.8 0 1 1 1.7 4.1M4.2 10V5.8M4.2 10h4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Reset demo state
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="top">
+        <div class="top-heading">
+          <span class="eyebrow">CODESTORM KARACHI · KHIDMAT TRACK</span>
+          <h1 id="title">Coordination dashboard</h1>
+          <p class="top-subtitle" id="subtitle">Real transaction-driven view of community requests, supply matching, and verified delivery.</p>
+        </div>
+        <div class="top-meta">
+          <span class="env-badge" title="All records in this browser session are synthetic demo data">
+            <span class="env-dot" aria-hidden="true"></span>
+            Simulated data · local ledger
+          </span>
+        </div>
+      </header>
+
+      <main id="content" aria-live="polite" tabindex="-1"></main>
+
+      <footer class="site-footer">
+        <span>MadadMesh prototype · Dignified, privacy-preserving aid coordination</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>No real beneficiary information · Synthetic Karachi dataset</span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

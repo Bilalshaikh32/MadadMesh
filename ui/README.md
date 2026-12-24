@@ -1,0 +1,19 @@
+# MadadMesh React Live UI
+
+React, TypeScript and Vite frontend. Design tokens are based on the Antigravity editorial navy/teal redesign (retained in the separate `/sandbox`), with Tailwind CSS, Radix dialogs/tabs, Lucide, Motion, lazy-loaded Recharts, and Sonner.
+
+## Run locally
+
+Install: `npm ci --prefix ui`. Run the backend from the repository root (use a temporary local pepper and isolated records only):
+
+```sh
+MADADMESH_DEV_LIVE=1 NETWORK_CODE_PEPPER=local-development-only-not-production npm run dev
+```
+
+In a second terminal, `npm --prefix ui run dev` and open the Vite URL (port 5174). It proxies `/api` to Node port 5173. In Windows PowerShell, set the two environment variables with `$env:MADADMESH_DEV_LIVE="1"` and `$env:NETWORK_CODE_PEPPER="local-development-only-not-production"` before running Node. Local identity is explicitly marked isolated development. Never copy `.data/` into a production deployment.
+
+`npm --prefix ui run build` runs the TypeScript check and produces `ui/dist`. `npm test` verifies core/backend and `npm run build:worker` packages the React build with the original server and D1 migration. Hosted `/` is React, `/live` is the operational fallback, and `/sandbox` is synthetic browser-only data.
+
+## Integration guarantees
+
+The frontend uses only server-authorized membership and state, with revision checks and a unique command ID per write. It never stores live transactions or receipt codes in localStorage. Requests, providers, reservations, missions, actual stock counts, invitations and pledges are real participant records when deployed to the authenticated workspace. Reports use server-calculated amounts. Incoming data remains empty until genuine participants populate it. Pledges are not payments. Coordinator approval is not regulatory verification. See `LIVE_NETWORK_API.md`.
