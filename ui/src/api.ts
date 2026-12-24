@@ -34,9 +34,9 @@ export async function api<T>(path:string,body?:unknown):Promise<T>{
 }
 export const base='/api/network/workspaces';
 export const status=()=>api<NetworkStatus>('/api/network/status');
-export const list=()=>api<{workspaces:Summary[]}>(base);
-export const get=(id:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id));
-export const create=(name:string)=>api<Snapshot>(base,{name});
+export const list=(scope?:'admin'|'participant')=>api<{workspaces:Summary[]}>(base+(scope?'?scope='+scope:''));
+export const get=(id:string,scope?:'admin'|'participant')=>api<Snapshot>(base+'/'+encodeURIComponent(id)+(scope?'?scope='+scope:''));
+export const create=(name:string,adminSetupCode:string)=>api<Snapshot>(base,{name,adminSetupCode});
 export const join=(id:string,inviteCode:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id)+'/join',{inviteCode});
 export const action=(snapshot:Snapshot,name:string,payload:Record<string,unknown>)=>api<Snapshot>(base+'/'+encodeURIComponent(snapshot.workspace.id)+'/actions',{revision:snapshot.revision,commandId:crypto.randomUUID(),action:name,payload});
 export const intake=(text:string)=>api<Intake>('/api/intake',{text});

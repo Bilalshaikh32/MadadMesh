@@ -3,6 +3,7 @@
 import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';
 import {parseGeminiIntake,DEFAULT_GEMINI_MODEL} from './gemini-handler.js';
 import {handleNetwork} from './network-api.js';
+import {D1AppAuthStore,appAuthIdentity,handleAppAuth} from './app-auth.js';
 import {D1LiveStore} from './network-store-d1.js';
 const responseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(self)'};
 const sendJSON=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...responseHeaders,'Content-Type':'application/json; charset=utf-8'}});
@@ -11,8 +12,11 @@ const notFound=()=>new Response('Not found',{status:404,headers:responseHeaders}
 async function boundedBody(request){if(!request.body)return '';const reader=request.body.getReader();const chunks=[];let length=0;try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>MAX_INTAKE_BYTES){await reader.cancel();throw new RangeError('Input too long.')}chunks.push(value)}}finally{reader.releaseLock()}const data=new Uint8Array(length);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}return new TextDecoder().decode(data);}
 function tokenMatches(expected,given){if(!expected)return false;let mismatch=expected.length^given.length;for(let i=0;i<expected.length;i++)mismatch|=expected.charCodeAt(i)^(given.charCodeAt(i)||0);return mismatch===0;}
 export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async fetch(request,env={}){
- const url=new URL(request.url);const path=url.pathname;const authenticated=!!request.headers.get('oai-authenticated-user-id');
- if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity:request.headers.get('oai-authenticated-user-id'),pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN});
+ const url=new URL(request.url);const path=url.pathname;const authStore=env.DB?new D1AppAuthStore(env.DB):null;
+ if(path.startsWith('/api/auth/'))return handleAppAuth(request,{store:authStore,pepper:env.APP_AUTH_PEPPER});
+ const appIdentity=path.startsWith('/api/')?await appAuthIdentity(request,authStore):null;
+ const identity=appIdentity?.id||request.headers.get('oai-authenticated-user-id');const authenticated=!!identity;
+ if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true});
  if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,authenticated)):methodNotAllowed('GET');
  if(path==='/api/intake/smoke'){
   if(request.method!=='POST')return methodNotAllowed('POST');
@@ -31,10 +35,11 @@ export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async
   return sendJSON(await resolveIntake(obj.text,{env,fetcher,allowGemini:authenticated}));
  }
  if(path.startsWith('/api/'))return notFound();
+ if(path==='/live'||path==='/live/'||path==='/live.html')return new Response(null,{status:302,headers:{...responseHeaders,Location:'/login'}});
  if(path==='/sandbox'||path==='/sandbox/')return new Response(null,{status:302,headers:{...responseHeaders,Location:'/'}});
  if(path.startsWith('/__demo')||['/app.js','/engine.js','/intake.js','/styles.css'].includes(path))return notFound();
  if(request.method!=='GET'&&request.method!=='HEAD')return methodNotAllowed('GET, HEAD');
- const asset=assets[path==='/index.html'?'/':path]||(!path.includes('.')&&request.headers.get('Accept')?.includes('text/html')?assets['/']:null);if(!asset)return notFound();
+ const route=['/','/index.html','/login','/login/','/portal','/portal/','/admin','/admin/'].includes(path)?'/':path;const asset=assets[route]||(!path.includes('.')&&request.headers.get('Accept')?.includes('text/html')?assets['/']:null);if(!asset)return notFound();
  const body=request.method==='HEAD'?null:Uint8Array.from(atob(asset.base64),ch=>ch.charCodeAt(0));
  return new Response(body,{headers:{...responseHeaders,'Content-Type':asset.type}});
 }};}
