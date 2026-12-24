@@ -6,7 +6,7 @@ import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from 
 import {handleNetwork} from './network-api.js';
 import {FileLiveStore} from './network-store-node.js';
 const root=fileURLToPath(new URL('.',import.meta.url));
-const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/engine.js':'engine.js','/intake.js':'intake.js','/styles.css':'styles.css'};
+const assets={'/live':'live.html','/live/':'live.html','/live.html':'live.html','/live-app.js':'live-app.js','/live.css':'live.css','/sandbox':'index.html','/':'index.html','/index.html':'index.html','/app.js':'app.js','/engine.js':'engine.js','/intake.js':'intake.js','/styles.css':'styles.css'};
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.avif':'image/avif','.gif':'image/gif','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function json(res,status,body){res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));}

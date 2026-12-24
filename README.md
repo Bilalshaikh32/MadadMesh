@@ -25,9 +25,14 @@
 - [x] Private hosted v0.3.2 Gemini smoke re-check passed (HTTP 200, 30 packs, Lyari, 04:30)
 - [x] Backend v0.4: API hardening, privacy checks, reporting and reproducible worker build (branch tests)
 - [x] v0.5 live network backend: empty workspaces, roles/invitations, durable database adapter, actual stock, receipt verification, sponsor pledges, real aggregate reporting (local/SQL tests)
-- [ ] Deploy and verify live database; integrate the React live workflow and retest combined app
+- [x] Private hosted D1 migration and revision smoke check passed (HTTP 200), anonymous workspace access rejected (401)
+- [x] Functional Live Workspace portal at /live, verified local browser create/provider/stock/request and persisted reload
+- [ ] Integrate polished React Live Workspace UI and retest combined app
 - [ ] Public demo access and final hackathon submission
 - [ ] Real organization onboarding, real pilot operational review and external payment processing
+
+## Live Workspace
+Open the hosted root or /live for authenticated real workspace operations. The separate /sandbox route is for developer simulations only. See [Live Network API](LIVE_NETWORK_API.md) for role-based operation and onboarding.
 
 ## Run locally
 - Install Node.js 20+ (no external runtime dependencies).

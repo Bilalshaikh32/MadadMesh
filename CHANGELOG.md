@@ -2,6 +2,12 @@
 
 All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following entries reflect actual development milestones, not reconstructed Git commits.
 
+## 0.5.1 — Functional live workspace portal (02:40 PKT)
+- Authenticated live landing and forms for empty workspaces, invitations, approved providers, actual stock and new request categories.
+- Connected role-authorized reservation, rider, sponsor pledge and receipt workflows and live CSV downloads.
+- Hosted D1 migration and revision probe passed; local UI creation/stock/request survived reload. No synthetic live data was seeded in hosted DB.
+- Existing sandbox moved to /sandbox; hosted legacy root is now /live, and upcoming React output can provide its own root while keeping the /live portal.
+
 ## 0.5.0 — Persistent live workspace backend (02:30 PKT)
 - Empty real workspace state, signed-in member roles, single-use invitations, coordinator approval, actual stock by essential category, matching and provider fallback.
 - Optimistic database revisions and duplicate command detection; explicitly authorized rider pickup, one-time hashed receipt codes with expiry and attempt limits.

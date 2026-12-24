@@ -1,1 +1,1 @@
-{"name":"madadmesh","version":"0.5.0","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js","dev":"node server.js","start":"node server.js","test:live":"node tests/live-gemini.mjs","build:worker":"node build-worker.mjs"}}
+{"name":"madadmesh","version":"0.5.1","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js","dev":"node server.js","start":"node server.js","test:live":"node tests/live-gemini.mjs","build:worker":"node build-worker.mjs"}}
