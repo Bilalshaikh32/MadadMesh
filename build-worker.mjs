@@ -11,7 +11,7 @@ try{hasReact=(await lstat(resolve(reactOut,'index.html'))).isFile()}catch(e){if(
 // The hosted release contains only real workspace UI; simulation stays in local Node development.
 if(hasReact)await walk(reactOut,reactOut,Object.keys(mime));
 for(const f of ['live.html','live-app.js','live.css'])await add(resolve(root,f),f==='live.html'?'/live':'/'+f);assets['/live/']=assets['/live'];if(!hasReact)assets['/']=assets['/live'];
-const modules=['engine.js','intake.js','gemini-handler.js','intake-service.js','network-engine.js','onboarding.js','donations.js','tracking.js','network-store-d1.js','network-api.js','app-auth.js','worker-runtime.js'];const code=[];
+const modules=['engine.js','intake.js','gemini-handler.js','intake-service.js','network-engine.js','onboarding.js','approval-outbox.js','donations.js','tracking.js','mission-safety.js','partial-delivery.js','pilot-safeguards.js','network-store-d1.js','network-api.js','app-auth.js','mail-service.js','worker-runtime.js'];const code=[];
 for(const name of modules){let src=await readFile(resolve(root,name),'utf8');src=src.replace(/^import[^\n]*;\s*$/gm,'').replace(/\bexport\s+(?=(?:async\s+)?function|const|let|class)/g,'');code.push('// '+name+'\n'+src);}
 await mkdir(resolve(root,'dist/server'),{recursive:true});await writeFile(output,code.join('\n')+'\nconst ASSETS = '+JSON.stringify(assets)+';\nexport default createWorker(ASSETS);\n');
 await cp(resolve(root,'drizzle'),resolve(root,'dist/drizzle'),{recursive:true});
