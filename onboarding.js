@@ -3,6 +3,7 @@
 import {NetworkError} from './network-engine.js';
 import {ZONES} from './engine.js';
 import {redactPrivateDetails} from './intake.js';
+import {queueApplicationDecision} from './approval-outbox.js';
 
 const ONBOARDING_LIMIT=100;
 const onboardingRoles=['citizen','provider','rider','sponsor','observer'];
@@ -95,6 +96,7 @@ export function onboardingReview(s,uid,action,payload){
   }
   application.status=payload.approve?'approved':'rejected';
   application.reviewedAt=new Date().toISOString();
+  queueApplicationDecision(s,application);
   onboardingAudit(s,member,payload.approve?'onboarding.approved':'onboarding.rejected',application.id);
   return {id:application.id,status:application.status,memberId:application.memberId||null};
 }

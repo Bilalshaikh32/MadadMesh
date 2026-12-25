@@ -1,58 +1,24 @@
-# MadadMesh v0.4 — API and frontend integration
+# MadadMesh backend contract
 
-## Branch workflow
-- `main`: competition-ready integration branch; do not force-push.
-- `ui/antigravity-redesign`: visual design and presentation (`index.html`, `styles.css`, `app.js`, `assets/`).
-- `feat/backend-stability`: API, engine, tests, worker build, and reporting. Does not replace the current UI.
-- Merge one reviewed PR at a time, run `npm test` and `npm run build:worker` against the combined result, then redeploy and run the full browser demo. Do not overwrite or discard the other branch.
+Current public deployment is v0.9.0; mandatory native verified email is enabled. Payloads and role view rules are in [LIVE_NETWORK_API.md](LIVE_NETWORK_API.md).
 
-## Stable intake contract
+## Live vs sandbox
+network-engine.js is the real domain state; network-api.js requires authorized server identity and uses D1 optimistic revision checks. app-auth.js owns email accounts/session tokens. UI role choice is not authority. Hosted Worker packages React. Isolated engine.js/app.js browser-local simulation is developer-only.
 
-`POST /api/intake` with `Content-Type: application/json` and `{ "text": "Lyari mein 30 ration packs chahiye 04:30 tak" }`.
+## Invariants
+- Reported on-hand stock minus active reservations is available; no overbooking. Freshness and provider eligibility apply to matching; strict pilot additionally gates reviewed provider evidence, valid safe batch and approved hub.
+- Decline releases reservation and attempts deterministic alternatives; no fabricated quantity. Candidate actual partial receipts are excluded from future matching/dispatch.
+- CAS rejects conflicts and duplicate recent commands. Refresh on conflict; do not automatically resubmit ambiguous stock/receipt mutations.
+- New missions require all allocated provider handoffs before pickup; cancellation after handoff blocked. Incident reconciliation never credits returned stock until fresh physical recount.
+- Candidate recipient receipt plan binds actual quantities to expiring one-use OTP. Partial receipt does not count as a complete mission.
+- GPS optional, role scoped, rapidly expires and terminal clears. Mutating saves prune; protected maintenance operator purges dormant records. No route history or fake ETA.
+- Quotes, pledges and intentions are unpaid, never counted as money received. Observer sees aggregate data.
 
-The response shape remains:
+## Candidate account/notification rollout
+Password hashing uses unique salt and server pepper, random opaque session cookie and stored session-token hash. Candidate email verification and reset tokens are random, one-use, expiring and consumed atomically with session invalidation. Mandatory verified mode gates protected APIs on actual verified app identity; do not enable until sender and existing coordinator transition tested. New verified setup claim is single-account. Approval notification outbox persists in the same CAS and sends after commit to a verified recipient. Provider acceptance does not prove inbox delivery. Pending status is not granted permission.
 
-```json
-{
-  "category": "Ration packs",
-  "quantity": 30,
-  "zone": "Lyari",
-  "deadline": "04:30",
-  "description": "Lyari mein 30 ration packs chahiye 04:30 tak",
-  "needsClarification": false,
-  "missingFields": [],
-  "source": "gemini"
-}
-```
+## AI intake
+POST /api/intake validates JSON and extracts reviewed structured fields; anonymous callers use local rules and authenticated callers may use configured Gemini. Do not include names, private addresses, phone, CNIC or medical details. Regex redaction is not a complete privacy filter. No AI allocation decisions.
 
-`source` is `gemini` only for a successful provider response; otherwise it is `local`. Missing or ambiguous fields may be `null`. If a provider fails, `notice` may explain fallback. The frontend must keep human review and never represent local rules as AI.
-
-`GET /api/intake/status` returns `geminiConfigured`, `model`, `mode`, and `apiVersion`, not credentials. Anonymous hosted visitors get local fallback by design; signed-in authorized visitors may use Gemini. Free-tier processing is for **fictional demo requests only**. Common email, mobile, and ID patterns are redacted before third-party processing; this is not a complete privacy filter.
-
-## Impact reporting and download
-
-The new browser-safe exports from `engine.js` use existing simulation state:
-
-```js
-import { impactReport, impactCSV } from './engine.js';
-const report = impactReport(state);
-// report.totals, report.zones, report.providers
-const csv = impactCSV(state);
-const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-const link = document.createElement('a');
-link.href = url;
-link.download = 'madadmesh-impact.csv';
-link.click();
-URL.revokeObjectURL(url);
-```
-
-A CSV suitable for a simulated NGO, CSR, or coordination demo contains aggregate zone/provider stock and fulfilled quantities, mission count and illustrative rider earnings. It expressly excludes request descriptions, recipient codes, names of beneficiaries, and actual payments. All totals come from the engine; don't invent metrics. `impactReport(state)` and `impactCSV(state)` are backward-compatible additions; report controls may be connected in the UI branch after merge. The prototype is still browser-local, not a production multi-user system.
-
-## Build and validation
-
-- `npm test`: automated tests for engine, HTTP API, Gemini mock, privacy, asset serving, and reports.
-- `npm run test:live`: opt-in actual Google API test. Configure a private `GEMINI_API_KEY` first; never embed it in UI or GitHub.
-- `npm run build:worker`: creates a standalone worker in `dist/server/index.js` from the current merged frontend and backend. `dist/` is ignored. No secrets are bundled.
-- Static images/icons/fonts go under `assets/`, with safe filenames and supported image/font extensions (SVG/PNG/JPEG/WebP/AVIF/GIF/ICO/WOFF/WOFF2); optimize assets to keep the combined raw total under 2 MB. The local server and Worker serve these assets without exposing backend code.
-
-Hosted Gemini re-check before the redesign merge: **December 25 01:55 PKT**, HTTP 200, `source=gemini`, model `gemini-3.8-flash`, 30 packs, Lyari, 04:30. This was the private hosted v0.3.2 smoke endpoint, not yet the v0.4 branch. v0.4 must be deployed and tested after UI merge.
+## Testing and publication
+npm test; npm ci --prefix ui; npm --prefix ui run build; npm run build:worker; node --check dist/server/index.js. CI prepared locally for PRs and main pushes, not remotely run. Additive ordered D1 migrations. No production deployment without explicit owner approval and actual approved sender, regression and rollout checks.

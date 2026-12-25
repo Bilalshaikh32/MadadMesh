@@ -30,7 +30,9 @@ test('real network starts empty, requires identity, persists and enforces roles 
  const mission=(await act(store,'owner',id,'mission.dispatch',{requestId:rid,riderId:rider,deliveryFeePkr:180})).result.id;
  await act(store,'sponsor',id,'sponsor.pledge',{missionId:mission,amountPkr:180});assert.equal((await call(store,'sponsor','/workspaces/'+id+'/actions','POST',actionBody((await store.get(id)).revision,'sponsor.pledge',{missionId:mission,amountPkr:1}))).status,409);
  assert.equal((await call(store,'citizen','/workspaces/'+id+'/actions','POST',actionBody((await store.get(id)).revision,'mission.accept',{missionId:mission}))).status,403);
- await act(store,'rider',id,'mission.accept',{missionId:mission});await act(store,'rider',id,'mission.pickup',{missionId:mission});
+ await act(store,'rider',id,'mission.accept',{missionId:mission});await act(store,'rider',id,'mission.pickup',{missionId:mission},409);
+ for(const a of (await store.get(id)).state.allocations.filter(a=>a.status==='accepted'))await act(store,a.providerId===p2?'provider-b':'provider-c',id,'tracking.providerConfirm',{missionId:mission,allocationId:a.id,confirmed:true});
+ await act(store,'owner',id,'mission.cancel',{missionId:mission},409);await act(store,'rider',id,'mission.pickup',{missionId:mission});
  const c=await act(store,'citizen',id,'delivery.issueCode',{missionId:mission});const code=c.result.deliveryCode;assert.match(code,/^\d{6}$/);
  const privateState=await store.get(id);assert.notEqual(privateState.state.missions[0].code.hash,code);
  const riderView=await data(await call(store,'rider','/workspaces/'+id));assert.ok(!JSON.stringify(riderView).includes(code));assert.equal(riderView.workspace.missions[0].receiptPending,true);

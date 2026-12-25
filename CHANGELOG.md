@@ -93,3 +93,11 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - Durable account and expiring session records in D1. Salted PBKDF2 with server-only pepper, opaque hashed session tokens, secure HttpOnly cookie, origin checks and bounded login attempts. Existing hosting identities remain supported for authorized existing coordinators.
 - No self-granted role: account registration establishes an identity only; existing coordinator application approval remains required. Admin workspace creation requires a private setup code.
 - Email addresses are account identifiers, not verified inbox ownership; outbound email verification and password reset require an approved transactional email provider and are not enabled.
+
+## 0.9.0 — Public pilot-readiness release (25 December 2026)
+- Exact-main audit and risk register. Additive verification/reset migration, verified coordinator setup claim; real mail transport requires verified sender onboarding.
+- Durable post-CAS decision outbox, simple pending page, role-safe application history and canonical navigation.
+- Approved hubs, reviewed provider evidence and private contacts, declared batch quality and eligibility, accountless assisted reference and scoped receipt.
+- New mission provider handoff requirement, incident/reconciliation, no false restock, quantity-bound partial receipts, outstanding-only redispatch, rescheduling before handoff.
+- Capture-based GPS expiry and storage prune/maintenance, narrower provider access, bounded OTP reissues/attempts.
+- Real coordination center, selective component split, applicant UX, CI and documentation. Public deployment completed with additive D1 migrations, mandatory email verification and a dedicated restricted Brevo key. Actual provider test email delivered; end-to-end user approval delivery still requires validation. No production beneficiary records were fabricated or removed.

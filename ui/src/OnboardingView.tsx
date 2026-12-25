@@ -6,8 +6,9 @@ import './onboarding.css';
 const roles=['citizen','provider','rider','sponsor','observer'] as const;
 type ApplicantRole=typeof roles[number];
 type Application={id:string;role:ApplicantRole;displayName:string;zone:string;status:'pending'|'approved'|'rejected';createdAt:string;reviewedAt?:string;memberId?:string};
-type ApplicationStatus={registrationOpen:boolean;application:Application|null;memberRole:string|null};
+type ApplicationStatus={registrationOpen:boolean;application:Application|null;memberRole:ApplicantRole|'admin'|null};
 type PublicWorkspace={id:string;name:string};
+type OwnApplication={workspaceId:string;workspaceName:string;registrationOpen:boolean;application:Application|null;memberRole:ApplicantRole|'admin'|null};
 type AdminData={registrationOpen:boolean;applications:Application[]};
 const roleLabels:Record<ApplicantRole,string>={citizen:'Citizen / aid recipient',provider:'Provider / organization',rider:'Delivery rider',sponsor:'Sponsor',observer:'Impact observer'};
 const roleDescriptions:Record<ApplicantRole,string>={
@@ -27,24 +28,33 @@ const memoryKey='madadmesh-last-application-workspace';
 function rememberedWorkspace(){try{return localStorage.getItem(memoryKey)||''}catch{return ''}}
 function rememberWorkspace(id:string){try{localStorage.setItem(memoryKey,id)}catch{/* storage is optional */}}
 
-export function ApplicationDesk({onJoined}:{onJoined:(id:string)=>void}){
+export function ApplicationDesk({onJoined,onPending}:{onJoined:(id:string,role:ApplicantRole|'admin')=>void;onPending?:(id:string)=>void}){
   const [directory,setDirectory]=useState<PublicWorkspace[]>([]);
   const [selected,setSelected]=useState(()=>workspaceFromUrl()||rememberedWorkspace());
   const [role,setRole]=useState<ApplicantRole>(roleFromUrl);
+  const fixedRole=roles.includes(new URLSearchParams(location.search).get('apply') as ApplicantRole);
   const [loading,setLoading]=useState(true),[checking,setChecking]=useState(false),[busy,setBusy]=useState(false);
   const [error,setError]=useState(''),[status,setStatus]=useState<ApplicationStatus|null>(null);
   const [directoryError,setDirectoryError]=useState('');
   useEffect(()=>{
     let active=true;
-    api<{workspaces:PublicWorkspace[]}>('/api/network/public').then(data=>{
+    Promise.allSettled([api<{workspaces:PublicWorkspace[]}>('/api/network/public'),api<{applications:OwnApplication[]}>('/api/network/applications')]).then(([publicResult,ownResult])=>{
       if(!active)return;
-      setDirectory(data.workspaces);
-      setSelected(current=>current||(data.workspaces.length===1?data.workspaces[0].id:''));
-    }).catch(e=>{if(active)setDirectoryError(errorText(e))}).finally(()=>{if(active)setLoading(false)});
+      const publicNetworks=publicResult.status==='fulfilled'?publicResult.value.workspaces:[];
+      const own=ownResult.status==='fulfilled'?ownResult.value.applications:[];
+      const merged=[...publicNetworks];
+      for(const a of own)if(!merged.some(x=>x.id===a.workspaceId))merged.push({id:a.workspaceId,name:a.workspaceName});
+      setDirectory(merged);
+      if(publicResult.status==='rejected'&&ownResult.status==='rejected')setDirectoryError('Unable to discover networks or existing applications. Retry the page.');
+      else if(ownResult.status==='rejected')setDirectoryError('Existing applications could not be loaded. Public networks are still available.');
+      else if(publicResult.status==='rejected')setDirectoryError('Public discovery is temporarily unavailable. Existing applications remain available.');
+      const pending=own.filter(a=>a.application?.status==='pending');
+      setSelected(current=>workspaceFromUrl()||(current&&merged.some(x=>x.id===current)?current:'')||(pending.length===1?pending[0].workspaceId:merged.length===1?merged[0].id:''));
+    }).finally(()=>{if(active)setLoading(false)});
     return()=>{active=false}
   },[]);
   useEffect(()=>{
-    if(!selected){setStatus(null);setError('');return}
+    if(!selected){setStatus(null);setError('');setChecking(false);return}
     let active=true;
     setStatus(null);setChecking(true);setError('');
     api<ApplicationStatus>(applicationUrl(selected)).then(data=>{if(active)setStatus(data)}).catch(e=>{if(active)setError(errorText(e))}).finally(()=>{if(active)setChecking(false)});
@@ -69,7 +79,7 @@ export function ApplicationDesk({onJoined}:{onJoined:(id:string)=>void}){
     setBusy(true);setError('');
     try{
       const result=await api<ApplicationStatus>(applicationUrl(selected),{role,displayName:String(form.get('displayName')||'').trim(),zone:String(form.get('zone')||''),consent:form.get('consent')==='on'});
-      rememberWorkspace(selected);setStatus(result);
+      rememberWorkspace(selected);setStatus(result);if(result.application?.status==='pending')onPending?.(selected);
     }catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
   const application=status?.application;
@@ -78,7 +88,7 @@ export function ApplicationDesk({onJoined}:{onJoined:(id:string)=>void}){
       {loading?<p role="status">Discovering participating networks…</p>:<>
       {directoryError&&<p className="mm-onboard-error" role="alert">{directoryError}</p>}
       {!directory.length&&!selected&&<div className="mm-onboard-empty"><Globe2/><strong>No open registration networks currently listed.</strong><p>A coordinator must enable public applications. If you already have an invitation, use the private join option.</p></div>}
-      {(directory.length>0||selected)&&<label className="field">Community network<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}>
+      {(directory.length>0||selected)&&<label className="field">Community network<select value={selected} disabled={busy||checking} onChange={e=>setSelected(e.target.value)}>
         <option value="">Select a participating network</option>
         {selected&&!directory.some(w=>w.id===selected)&&<option value={selected}>Previously selected network ({selected.slice(0,8)})</option>}
         {directory.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
@@ -86,12 +96,12 @@ export function ApplicationDesk({onJoined}:{onJoined:(id:string)=>void}){
       {selected&&!checking&&!status&&error&&<button type="button" className="button secondary" onClick={()=>void refresh()}><RefreshCw size={16}/> Retry status check</button>}
       {checking&&!status&&<p role="status">Checking your application…</p>}
       {error&&<div className="mm-onboard-error" role="alert">{error}</div>}
-      {status?.memberRole?<div className="mm-onboard-status" role="status"><CheckCircle2/><div><strong>Your {status.memberRole} access is active.</strong><p>Open your authorized network panel.</p></div><button className="button primary" type="button" onClick={()=>onJoined(selected)}>Open workspace</button></div>:
-      application?.status==='pending'?<div className="mm-onboard-status" role="status"><Clock/><div><strong>Application awaiting coordinator review</strong><p>{roleLabels[application.role]} · {application.zone} · Submitted {humanDate(application.createdAt)}</p><p>Approval will grant this signed-in account access. No action is required while you wait.</p></div><button type="button" className="button secondary" disabled={checking} onClick={()=>void refresh()}><RefreshCw size={16}/> Refresh status</button></div>:
-      status&&selected&&<>{application?.status==='rejected'&&<div className="mm-onboard-notice" role="status"><strong>Previous application declined.</strong> If registration is open, you may submit a new application.</div>}
+      {status?.memberRole?<div className="mm-onboard-status" role="status"><CheckCircle2/><div><strong>Your request is approved.</strong><p>Open your authorized {status.memberRole} panel.</p></div><button className="button primary" type="button" onClick={()=>onJoined(selected,status.memberRole!)}>Open workspace</button></div>:
+      application?.status==='pending'?<div className="mm-onboard-status" role="status"><Clock/><div><strong>Your request is pending.</strong><p>We'll update this page when the coordinator reviews your request.</p></div><button type="button" className="button secondary" disabled={checking} onClick={()=>void refresh()}><RefreshCw size={16}/> Refresh status</button></div>:
+      status&&selected&&<>{application?.status==='rejected'&&<div className="mm-onboard-notice" role="status"><strong>Your request was declined.</strong> You may apply again when registration is open.</div>}
       {application?.status==='approved'&&<div className="mm-onboard-notice">Your previous application was approved, but membership is no longer active. Contact the coordinator or apply again.</div>}
       {status.registrationOpen?<form className="form mm-onboard-form" onSubmit={submit}>
-        <label className="field">Apply as<select name="role" value={role} required onChange={e=>setRole(e.target.value as ApplicantRole)}>{roles.map(r=><option key={r} value={r}>{roleLabels[r]}</option>)}</select></label>
+        <label className="field">Apply as<select name="role" value={role} required disabled={fixedRole} onChange={e=>setRole(e.target.value as ApplicantRole)}>{roles.map(r=><option key={r} value={r}>{roleLabels[r]}</option>)}</select></label>
         <div className="mm-onboard-notice"><strong>What this role does</strong><p>{roleDescriptions[role]}</p></div>
         <label className="field">{role==='provider'?'Organization display name':'Public display name'}<input name="displayName" required maxLength={80} placeholder={role==='provider'?'Organization name':'Your preferred display name'} autoComplete="off"/></label>
         <label className="field">Neighborhood<select name="zone" required defaultValue=""><option value="">Choose a neighborhood</option>{zones.map(z=><option key={z}>{z}</option>)}</select></label>
