@@ -12,7 +12,7 @@ MADADMESH_DEV_LIVE=1 NETWORK_CODE_PEPPER=local-development-only-not-production n
 
 In a second terminal, `npm --prefix ui run dev` and open the Vite URL (port 5174). It proxies `/api` to Node port 5173. In Windows PowerShell, set the two environment variables with `$env:MADADMESH_DEV_LIVE="1"` and `$env:NETWORK_CODE_PEPPER="local-development-only-not-production"` before running Node. Local identity is explicitly marked isolated development. Never copy `.data/` into a production deployment.
 
-`npm --prefix ui run build` runs the TypeScript check and produces `ui/dist`. `npm test` verifies core/backend and `npm run build:worker` packages the React build with the original server and D1 migration. Hosted `/` is React, `/live` is the operational fallback, and the hosted `/sandbox` redirects to the live root. Synthetic browser-only data are available only in local Node development.
+`npm --prefix ui run build` runs the TypeScript check and produces `ui/dist`. `npm test` verifies core/backend and `npm run build:worker` packages the React build with the original server and D1 migration. Hosted `/` is the public guest website; `/login` opens participant authentication, `/portal` requires a participant account and `/admin` is a separate coordinator entrance. Hosted `/live` and `/sandbox` redirect to the guest root. The local v0.9.0 candidate is not yet deployed. Synthetic browser-only data are available only in local Node development.
 
 ## Integration guarantees
 
@@ -21,3 +21,7 @@ The frontend uses only server-authorized membership and state, with revision che
 ## Need Radar
 
 Admin, observer and sponsor see the live server-calculated coverage dashboard. Only admins see operational request and provider-stock alert details. A real stock count must be updated by the provider or admin at least every 24 hours to be eligible for new matching; the UI flags stale/unknown counts instead of guessing. The CSV contains aggregate data, never private beneficiary details.
+
+## v0.9.0 candidate
+
+The Worker supports email verification and password reset, scoped pending applications, approval notification outbox, assisted intake and coordination center. Verify end-to-end with isolated D1 data and mock mail first. The production verification gate requires a configured verified sender and secure coordinator account transition. Local Node simulated identity is not proof of authentication.
