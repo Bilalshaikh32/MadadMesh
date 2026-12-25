@@ -13,9 +13,9 @@ A coordinator or recipient records an aid request at a public handoff point. Mat
 - Coordinators review roles, monitor allocation and operational exceptions. Observers review aggregate metrics only.
 
 ## Status
-Live v0.8.1: public guest homepage, separate role portals, durable D1/CAS, email/password accounts (mailbox ownership not verified), matching, freshness, fallback, OTP, GPS projection, pledges/intents, Need Radar. Hosted API starts empty. Prior Gemini smoke verified; local fallback labeled. Local simulation is isolated.
+Core features (v0.8.1 baseline): public guest homepage, separate role portals, durable D1/CAS, email/password accounts, matching, freshness, fallback, OTP, GPS projection, pledges/intents, Need Radar. Hosted API starts empty. Prior Gemini smoke verified; local fallback labeled. Local simulation is isolated.
 
-Local v0.9.0 candidate (not deployed): verified email/recovery hooks, decision outbox, pending status, strict hub/provider/batch safeguards, accountless assisted reference, provider handoff, incident/rescheduling/partial receipt and reconciliation, scoped retention maintenance, coordination center, CI. Needs a transactional sender and rollout approval.
+Live v0.9.0: verified email/recovery hooks, decision outbox, pending status, strict hub/provider/batch safeguards, accountless assisted reference, provider handoff, incident/rescheduling/partial receipt and reconciliation, scoped retention maintenance, coordination center, CI. Transactional sender verified, provider test email delivered and mandatory email verification enabled. Owner must create the initial verified admin workspace; field pilot validation remains.
 
 Actual real-world validation: partner network, safe sealed ration packs, public hubs, trained staff and riders, privacy/security review and financial provider onboarding where appropriate. No fabricated impact, partnership, payment or GPS.
 

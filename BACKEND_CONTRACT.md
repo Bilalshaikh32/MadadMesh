@@ -1,6 +1,6 @@
 # MadadMesh backend contract
 
-Current public deployment is v0.8.1; v0.9.0 is a local candidate. Payloads and role view rules are in [LIVE_NETWORK_API.md](LIVE_NETWORK_API.md).
+Current public deployment is v0.9.0; mandatory native verified email is enabled. Payloads and role view rules are in [LIVE_NETWORK_API.md](LIVE_NETWORK_API.md).
 
 ## Live vs sandbox
 network-engine.js is the real domain state; network-api.js requires authorized server identity and uses D1 optimistic revision checks. app-auth.js owns email accounts/session tokens. UI role choice is not authority. Hosted Worker packages React. Isolated engine.js/app.js browser-local simulation is developer-only.
