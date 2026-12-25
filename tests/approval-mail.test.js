@@ -32,6 +32,6 @@ test('decision notice is stored atomically with review, private, sent only post-
 test('unconfigured or rejected provider is never marked sent',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'mm-mail-fail-'));try{const store=new FileLiveStore(join(dir,'state.json')),s=newLiveWorkspace('Network','admin');await applyLiveAction(s,'admin','onboarding.public',{open:true});const r=onboardingApply(s,'email:test',{role:'citizen',displayName:'Applicant',zone:'Lyari',consent:true});await applyLiveAction(s,'admin','onboarding.review',{applicationId:r.application.id,approve:true});await store.create(s);
  assert.equal((await flushApprovalNotification(store,s.id,{})).status,'not-configured');assert.equal((await store.get(s.id)).state.notificationOutbox[0].status,'pending');
- assert.equal((await flushApprovalNotification(store,s.id,{mailer:async()=>{throw Error('rejected')},lookup:async()=>({email:'test@example.test',emailVerified:true}),publicOrigin:origin})).status,'failed');assert.equal((await store.get(s.id)).state.notificationOutbox[0].status,'failed');
+ assert.equal((await flushApprovalNotification(store,s.id,{mailer:async()=>{throw Object.assign(Error('rejected'),{mailOutcome:'definitive'})},lookup:async()=>({email:'test@example.test',emailVerified:true}),publicOrigin:origin})).status,'failed');assert.equal((await store.get(s.id)).state.notificationOutbox[0].status,'failed');
  }finally{await rm(dir,{recursive:true,force:true})}
 });

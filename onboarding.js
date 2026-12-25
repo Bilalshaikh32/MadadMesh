@@ -6,13 +6,30 @@ import {redactPrivateDetails} from './intake.js';
 import {queueApplicationDecision} from './approval-outbox.js';
 
 const ONBOARDING_LIMIT=100;
+const ONBOARDING_PENDING_TTL=30*86400000,ONBOARDING_HISTORY_TTL=90*86400000,ONBOARDING_HISTORY_LIMIT=500;
+function onboardingEffectiveStatus(a,now=Date.now()){
+ return a.status==='pending'&&(!Number.isFinite(Date.parse(a.createdAt))||now-Date.parse(a.createdAt)>=ONBOARDING_PENDING_TTL)?'expired':a.status;
+}
+function onboardingPrune(s,now=Date.now(),keepId=null){
+ const state=onboardingEnsure(s);
+ for(const a of state.applications){
+  if(onboardingEffectiveStatus(a,now)==='expired'&&a.status==='pending'){a.status='expired';a.reviewedAt=new Date(now).toISOString()}
+ }
+ // Current approved members retain their decision history. Completed/non-member
+ // decisions remain discoverable for up to 90d, bounded to the newest 500.
+ const active=a=>a.status==='approved'&&s.members.some(m=>m.userId===a.userId&&m.id===a.memberId);
+ const pending=state.applications.filter(a=>a.status==='pending'||active(a));
+ const history=state.applications.filter(a=>a.status!=='pending'&&!active(a)&&now-Date.parse(a.reviewedAt||a.createdAt)<ONBOARDING_HISTORY_TTL).sort((a,b)=>(b.id===keepId)-(a.id===keepId)||Date.parse(b.reviewedAt||b.createdAt)-Date.parse(a.reviewedAt||a.createdAt)).slice(0,ONBOARDING_HISTORY_LIMIT);
+ state.applications=[...pending,...history];
+ return state;
+}
 const onboardingRoles=['citizen','provider','rider','sponsor','observer'];
 const onboardingFail=(status,message)=>{throw new NetworkError(status,message)};
 const onboardingEntries=s=>s.onboarding?.applications||[];
 function onboardingView(application){
   if(!application)return null;
   const {userId,...safe}=application;
-  return safe;
+  return {...safe,status:onboardingEffectiveStatus(application)};
 }
 function onboardingEnsure(s){
   if(!s.onboarding)s.onboarding={registrationOpen:false,applications:[]};
@@ -51,11 +68,11 @@ export function onboardingApply(s,uid,payload){
   const zone=payload.zone;
   if(!ZONES.includes(zone))onboardingFail(400,'Choose a supported neighborhood.');
   if(payload.consent!==true)onboardingFail(400,'Confirm that your display name and selected role can be reviewed by the coordinator.');
-  const state=onboardingEnsure(s),prior=state.applications.find(a=>a.userId===uid);
+  const state=onboardingPrune(s),prior=state.applications.find(a=>a.userId===uid);
   if(prior?.status==='pending')onboardingFail(409,'An application already awaits review.');
   // Reapplication after a decision is allowed; replace the applicant's record.
   // This also prevents one account filling the bounded review queue by reapplying.
-  if(!prior&&state.applications.length>=ONBOARDING_LIMIT)onboardingFail(409,'This pilot workspace has reached its application limit.');
+  if(state.applications.filter(a=>a.status==='pending').length>=ONBOARDING_LIMIT)onboardingFail(409,'This pilot workspace has reached its application limit.');
   const application={id:crypto.randomUUID(),userId:uid,role,displayName,zone,status:'pending',createdAt:new Date().toISOString()};
   if(prior)state.applications[state.applications.indexOf(prior)]=application;
   else state.applications.push(application);
@@ -73,7 +90,7 @@ export function onboardingReview(s,uid,action,payload){
   if(action!=='onboarding.review')onboardingFail(400,'Unknown application action.');
   const application=onboardingEntries(s).find(a=>a.id===payload.applicationId);
   if(!application)onboardingFail(404,'Application not found.');
-  if(application.status!=='pending')onboardingFail(409,'This application has already been reviewed.');
+  if(onboardingEffectiveStatus(application)!=='pending')onboardingFail(409,'This application has already been reviewed.');
   if(typeof payload.approve!=='boolean')onboardingFail(400,'Choose approve or decline.');
   if(payload.approve){
     if(!onboardingRoles.includes(application.role))onboardingFail(409,'Application role is no longer supported.');
@@ -96,7 +113,8 @@ export function onboardingReview(s,uid,action,payload){
   }
   application.status=payload.approve?'approved':'rejected';
   application.reviewedAt=new Date().toISOString();
-  queueApplicationDecision(s,application);
+  const notice=queueApplicationDecision(s,application);
   onboardingAudit(s,member,payload.approve?'onboarding.approved':'onboarding.rejected',application.id);
-  return {id:application.id,status:application.status,memberId:application.memberId||null};
+  onboardingPrune(s,Date.now(),application.id);
+  return {id:application.id,status:application.status,memberId:application.memberId||null,...notice};
 }

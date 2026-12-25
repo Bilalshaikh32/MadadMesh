@@ -7,6 +7,7 @@ import {D1AppAuthStore,appAuthIdentity,handleAppAuth} from './app-auth.js';
 import {createTransactionalMailer,mailPublicOrigin} from './mail-service.js';
 import {D1LiveStore} from './network-store-d1.js';
 const responseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(self)'};
+const pageSecurityHeaders={'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src https://www.openstreetmap.org; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com; object-src 'none'; base-uri 'none'; form-action 'self'"};
 const sendJSON=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...responseHeaders,'Content-Type':'application/json; charset=utf-8'}});
 const methodNotAllowed=(allowed)=>new Response(JSON.stringify({error:'Method not allowed.'}),{status:405,headers:{...responseHeaders,Allow:allowed,'Content-Type':'application/json; charset=utf-8'}});
 const notFound=()=>new Response('Not found',{status:404,headers:responseHeaders});
@@ -18,9 +19,42 @@ export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async
  if(path.startsWith('/api/auth/'))return handleAppAuth(request,{store:authStore,pepper:env.APP_AUTH_PEPPER,requireVerified,mailer,publicOrigin});
  const appIdentity=path.startsWith('/api/')?await appAuthIdentity(request,authStore):null;
  const rateLimitPublic=authStore&&typeof env.APP_AUTH_PEPPER==='string'?async(kind,id)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);const ip=request.headers.get('CF-Connecting-IP')||'unknown';const digest=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(kind+'|'+id+'|'+ip))),b=>b.toString(16).padStart(2,'0')).join('');const bucket=Math.floor(Date.now()/900000);return await authStore.hit('public:'+digest,bucket)<=(kind==='donation'?10:30);}:null;
+ const rateLimitAdmin=authStore&&typeof env.APP_AUTH_PEPPER==='string'&&env.APP_AUTH_PEPPER.length>=32?async uid=>{
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const opaque=async value=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
+  const bucket=Math.floor(Date.now()/900000),ip=request.headers.get('CF-Connecting-IP')||'unknown';
+  const userKey=await opaque('coordinator-account|'+uid),ipKey=await opaque('coordinator-ip|'+ip);
+  return (await authStore.hit('coordinator:'+userKey,bucket))<=10&&(await authStore.hit('coordinator:'+ipKey,bucket))<=30;
+ }:null;
  const identity=requireVerified?(appIdentity?.emailVerified?appIdentity.id:null):(appIdentity?.id||request.headers.get('oai-authenticated-user-id'));const authenticated=!!identity;
- if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
- if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,authenticated)):methodNotAllowed('GET');
+ // The paid adapter is available only to a currently approved request-writing
+ // workspace member with durable rate-limiting. Fail closed to local rules.
+ const intakeMember=async(workspaceId)=>{
+  if(!env.GEMINI_API_KEY||!identity||!env.DB||!authStore||typeof env.APP_AUTH_PEPPER!=='string'||env.APP_AUTH_PEPPER.length<24)return false;
+  if(workspaceId!==undefined&&(typeof workspaceId!=='string'||!/^[a-f0-9-]{36}$/i.test(workspaceId)))return false;
+  try{
+   const store=new D1LiveStore(env.DB);
+   const rows=workspaceId?[await store.get(workspaceId)]:await store.list(identity);
+   return rows.some(row=>row?.state?.members?.some(member=>member.userId===identity&&['admin','citizen'].includes(member.role)));
+  }catch{return false}
+ };
+ const intakeBudget=async()=>{
+  try{
+   const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+   const digest=async(kind,value)=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('intake|'+kind+'|'+value))),b=>b.toString(16).padStart(2,'0')).join('');
+   const bucket=Math.floor(Date.now()/900000);
+   // Account and ingress IP budgets are independent so changing one does not
+   // reset the other. Missing trusted IP shares a conservative unknown bucket.
+   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+   const accountCount=await authStore.hit('intake:'+await digest('account',identity),bucket);
+   if(accountCount>12)return false;
+   const ipCount=await authStore.hit('intake:'+await digest('ip',ip),bucket);
+   if(ipCount>30)return false;
+   return await authStore.hit('intake:'+await digest('global','budget'),bucket)<=120;
+  }catch{return false}
+ };
+ if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,rateLimitAdmin,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
+ if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,await intakeMember(url.searchParams.get('workspaceId')||undefined))):methodNotAllowed('GET');
  if(path==='/api/intake/smoke'){
   if(request.method!=='POST')return methodNotAllowed('POST');
   if(!tokenMatches(env.GEMINI_SMOKE_TOKEN||'',request.headers.get('X-MadadMesh-Smoke-Token')||''))return notFound();
@@ -35,14 +69,16 @@ export function createWorker(assets,{fetcher=globalThis.fetch}={}){return {async
   if(Number(request.headers.get('Content-Length'))>MAX_INTAKE_BYTES)return sendJSON({error:'Input too long.'},413);
   let obj;try{const raw=await boundedBody(request);obj=JSON.parse(raw)}catch(e){return e instanceof RangeError?sendJSON({error:'Input too long.'},413):sendJSON({error:'Invalid JSON request.'},400)}
   if(!validateIntakeRequest(obj))return sendJSON({error:'Enter 1–400 characters.'},400);
-  return sendJSON(await resolveIntake(obj.text,{env,fetcher,allowGemini:authenticated}));
+  const approved=await intakeMember(obj.workspaceId);
+  const allowGemini=approved&&await intakeBudget();
+  return sendJSON(await resolveIntake(obj.text,{env,fetcher,allowGemini,...(!allowGemini?{localNotice:approved?'AI usage limit reached or unavailable. Used local rules.':'Used local rules. AI checking requires an approved aid-request workspace membership and configured service.'}:{})}));
  }
  if(path.startsWith('/api/'))return notFound();
  if(path==='/live'||path==='/live/'||path==='/live.html')return new Response(null,{status:302,headers:{...responseHeaders,Location:'/login'}});
  if(path==='/sandbox'||path==='/sandbox/')return new Response(null,{status:302,headers:{...responseHeaders,Location:'/'}});
- if(path.startsWith('/__demo')||['/app.js','/engine.js','/intake.js','/styles.css'].includes(path))return notFound();
+ if(path.startsWith('/__demo')||['/app.js','/engine.js','/intake.js','/styles.css','/live-app.js','/live.css'].includes(path))return notFound();
  if(request.method!=='GET'&&request.method!=='HEAD')return methodNotAllowed('GET, HEAD');
  const route=['/','/index.html','/login','/login/','/portal','/portal/','/admin','/admin/','/verify','/verify/','/reset','/reset/','/assisted','/assisted/'].includes(path)?'/':path;const asset=assets[route]||(!path.includes('.')&&request.headers.get('Accept')?.includes('text/html')?assets['/']:null);if(!asset)return notFound();
  const body=request.method==='HEAD'?null:Uint8Array.from(atob(asset.base64),ch=>ch.charCodeAt(0));
- return new Response(body,{headers:{...responseHeaders,'Content-Type':asset.type}});
+ return new Response(body,{headers:{...responseHeaders,...(asset.type?.startsWith('text/html')?pageSecurityHeaders:{}),'Content-Type':asset.type}});
 }};}

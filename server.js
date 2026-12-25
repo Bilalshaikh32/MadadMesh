@@ -56,5 +56,5 @@ export function createHandler({env=process.env,fetcher=globalThis.fetch,siteRoot
 }
 export const handle=createHandler();
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const port=Number(process.env.PORT)||5173;http.createServer(handle).listen(port,process.env.MADADMESH_DEV_LIVE==='1'?'127.0.0.1':'0.0.0.0',()=>console.log(`MadadMesh ready: http://localhost:${port}`));
+ const port=Number(process.env.PORT)||5173;http.createServer(handle).listen(port,'127.0.0.1',()=>console.log(`MadadMesh ready: http://localhost:${port}`));
 }

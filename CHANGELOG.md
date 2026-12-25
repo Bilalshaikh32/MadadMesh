@@ -101,3 +101,17 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - New mission provider handoff requirement, incident/reconciliation, no false restock, quantity-bound partial receipts, outstanding-only redispatch, rescheduling before handoff.
 - Capture-based GPS expiry and storage prune/maintenance, narrower provider access, bounded OTP reissues/attempts.
 - Real coordination center, selective component split, applicant UX, CI and documentation. Public deployment completed with additive D1 migrations, mandatory email verification and a dedicated restricted Brevo key. Actual provider test email delivered; end-to-end user approval delivery still requires validation. No production beneficiary records were fabricated or removed.
+
+
+## 0.9.1 — pilot integrity and redesigned interface candidate
+- Fixed reproduced double stock debit, unsafe-hub intake, blocked accepted commitments, partial verified impact loss, and residual mission quantity reporting.
+- Audited recipient reference renewal/revocation; member entity retirement and history privacy; formatted private ID/phone reference rejection; bounded maintenance including dormant donation/contact data.
+- Functional frontend safety fixes: assisted reference race and explicit receipt quantities, pending/error semantics, exact member revocation, queued GPS stop and explicit custody/exception/recovery controls.
+- Added isolated regression tests for actual bugs. Keep v0.9.0 public release until separately approved and verified deployment. No new production records, partners, payments, or claims.
+
+- Sprint B: claim coordinator quota atomically with separate account/IP throttles; application pending limits and expiry; transactional notification leases, explicit uncertain-outcome retries, role approval independent of mail backlog, and valid verification/reset tokens after ambiguous delivery.
+- Idempotent unpaid contribution submissions, retry-safe network selection, minimized AI evidence and durable paid-adapter limits; role/route and stale-form safeguards.
+- Rider availability, pre-custody decline/reassignment without releasing accepted reservations or pledges, historical custody correction, enforced future pickup schedule.
+- Antigravity redesigned public and all role interfaces integrated with actual backend contracts; local optimized illustrative imagery, accessible mobile drawer, no third-party fonts, CSP, strict browser POST origins and React-only hosted packaging.
+- Local verification: 127 automated tests; TypeScript/Vite production build; Worker assembly & syntax; isolated browser guest contribution, actual account login, coordinator inbox, Radar, missions and pilot controls. No production data was modified during development.
+- Still required before broad rollout: independent field verification and incident response, scheduler/maintenance secret and backups, admin MFA/recovery and stronger account enumeration defenses, load/pagination work, wider accessibility and automated browser coverage. Pledges are not payments.

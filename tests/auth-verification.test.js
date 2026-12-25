@@ -55,7 +55,7 @@ test('reset validates expiry, revokes old sessions and credentials, verifies pos
  }finally{db.close()}
 });
 test('mail requests are generic, failures remove undelivered links, mandatory verification cannot register without configured mail',async t=>{
- const f=await fixture(t,{mailer:async()=>{throw Error('provider unavailable')}});if(!f)return;
+ const f=await fixture(t,{mailer:async()=>{throw Object.assign(Error('provider unavailable'),{mailOutcome:'definitive'})}});if(!f)return;
  try{
   const reg=await f.send('register',{email,password,consent:true});assert.equal(reg.status,503);
   assert.match((await reg.json()).error,/Account created/);
@@ -69,4 +69,20 @@ test('mail requests are generic, failures remove undelivered links, mandatory ve
   assert.equal((await noMail.send('register',{email,password,consent:true})).status,503);
   assert.equal(noMail.db.prepare('SELECT COUNT(*) count FROM app_accounts').get().count,0);
  }finally{noMail.db.close()}
+});
+test('ambiguous provider timeout retains verification and reset links that may already have been delivered',async t=>{
+ const delivered=[];
+ const f=await fixture(t,{mailer:async message=>{delivered.push(message);throw new DOMException('Provider response lost','TimeoutError')}});if(!f)return;
+ try{
+  const reg=await f.send('register',{email,password,consent:true});
+  assert.equal(reg.status,201,await reg.clone().text());
+  const cookie=getCookie(reg),data=await reg.json();
+  assert.equal(data.verificationRequired,true);assert.equal(data.verificationDelivery,'uncertain');
+  assert.equal(f.db.prepare("SELECT COUNT(*) count FROM app_auth_tokens WHERE purpose='verify'").get().count,1);
+  const verify=await f.send('verify',{token:tokenFrom(delivered[0])},cookie);assert.equal(verify.status,200);
+  assert.equal((await f.send('forgot',{email})).status,200);
+  assert.equal(f.db.prepare("SELECT COUNT(*) count FROM app_auth_tokens WHERE purpose='reset'").get().count,1);
+  assert.equal((await f.send('reset',{token:tokenFrom(delivered.at(-1)),password:nextPassword})).status,200);
+  assert.equal((await f.send('login',{email,password:nextPassword})).status,200);
+ }finally{f.db.close()}
 });
