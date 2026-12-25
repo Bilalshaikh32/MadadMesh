@@ -12,7 +12,7 @@ const mkRequest=(path,{method='GET',body,cookie,originHeader=origin,native}={})=
 test('password accounts persist using D1; sessions are hashed and securely scoped; roles cannot self-escalate',async(t)=>{
  let DatabaseSync;try{({DatabaseSync}=await import('node:sqlite'))}catch{t.skip('Node SQLite unavailable');return}
  const db=new DatabaseSync(':memory:');try{
- for(const file of ['0000_live_workspaces.sql','0001_email_accounts.sql'])db.exec(await readFile(new URL('../drizzle/'+file,import.meta.url),'utf8'));
+ for(const file of ['0000_live_workspaces.sql','0001_email_accounts.sql','0002_auth_verification.sql'])db.exec(await readFile(new URL('../drizzle/'+file,import.meta.url),'utf8'));
  const adapter={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {async run(){const r=stmt.run(...args);return {meta:{changes:Number(r.changes)}}},async first(){return stmt.get(...args)||null},async all(){return {results:stmt.all(...args)}}}}}}};
  const env={DB:adapter,APP_AUTH_PEPPER:pepper,NETWORK_ADMIN_SETUP:setup,NETWORK_CODE_PEPPER:'test-only-verify-code-pepper-1234'};
  const worker=createWorker({});const send=(path,opts)=>worker.fetch(mkRequest(path,opts),env);

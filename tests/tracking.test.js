@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newLiveWorkspace,applyLiveAction,liveView} from '../network-engine.js';
-import {trackAction,trackSummary,trackClear,TRACK_LOCATION_TTL_MS,TRACK_MIN_INTERVAL_MS} from '../tracking.js';
+import {trackAction,trackSummary,trackClear,trackPrune,TRACK_LOCATION_TTL_MS,TRACK_MIN_INTERVAL_MS} from '../tracking.js';
 
 const createFixture=()=>{
  const s=newLiveWorkspace('Tracking workspace test','admin');
@@ -83,4 +83,21 @@ test('verified recipient delivery removes GPS point and retains only physical ev
  assert.equal(s.missions[0].tracking,undefined);
  const m=liveView(s,'citizen').tracking.missions[0];assert.equal(m.location,null);assert.ok(m.pickedUpAt);assert.ok(m.deliveredAt);
  assert.ok(!JSON.stringify(liveView(s,'admin')).includes('24.87'));
+});
+
+test('capture-based TTL expires before receive-only TTL; prune deletes stored stale GPS and stop preserves rate limit',()=>{
+ const s=createFixture();
+ trackAction(s,'rider','tracking.location',location({capturedAt:new Date(now-50_000).toISOString()}),now);
+ assert.equal(trackSummary(s,'admin',now+40_001).missions[0].location,null);
+ trackPrune(s,now+40_001);assert.equal(s.missions[0].tracking,undefined);
+ trackAction(s,'rider','tracking.location',location({capturedAt:new Date(now+40_001).toISOString()}),now+40_001);
+ trackAction(s,'rider','tracking.stop',{missionId:'mission-1'},now+40_002);
+ fails(()=>trackAction(s,'rider','tracking.location',location({capturedAt:new Date(now+40_003).toISOString()}),now+40_003),429);
+});
+test('provider loses precise rider location after own handoff attestation',()=>{
+ const s=createFixture();trackAction(s,'rider','tracking.location',location(),now);
+ assert.equal(trackSummary(s,'provider',now).missions[0].location.lat,24.87);
+ trackAction(s,'provider','tracking.providerConfirm',{missionId:'mission-1',allocationId:'allocation-1',confirmed:true},now);
+ assert.equal(trackSummary(s,'provider',now).missions[0].location,null);
+ assert.ok(trackSummary(s,'citizen',now).missions[0].location);
 });
