@@ -2,6 +2,7 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {trackPrune} from './tracking.js';
+import {donationPrune} from './donations.js';
 export class FileLiveStore{
  constructor(file=resolve('.data/live-network.json')){this.file=file;this.queue=Promise.resolve()}
  async read(){try{return JSON.parse(await readFile(this.file,'utf8'))}catch(e){if(e.code==='ENOENT')return {};throw e}}
@@ -12,5 +13,19 @@ export class FileLiveStore{
  async list(uid){return this.run(async()=>Object.values(await this.read()).filter(r=>r.state.members.some(m=>m.userId===uid)).slice(0,50).map(r=>structuredClone(r)))}
  async listApplications(uid){return this.run(async()=>Object.values(await this.read()).filter(r=>(r.state.onboarding?.applications||[]).some(a=>a.userId===uid)).slice(0,50).map(r=>structuredClone(r)))}
  async listPublic(){return this.run(async()=>Object.values(await this.read()).filter(r=>r.state.onboarding?.registrationOpen===true).slice(0,50).map(r=>structuredClone(r)))}
- async save(id,expected,state){trackPrune(state);return this.run(async()=>{const records=await this.read();if(records[id]?.revision!==expected)return false;records[id]={revision:expected+1,state};await this.write(records);return true})}
+ async save(id,expected,state){trackPrune(state);donationPrune(state);return this.run(async()=>{const records=await this.read();if(records[id]?.revision!==expected)return false;records[id]={revision:expected+1,state};await this.write(records);return true})}
+ async pruneExpiredLocations(){return this.run(async()=>{
+  const records=await this.read();let checked=0,updated=0,locationsRemoved=0,donationsRemoved=0;
+  const now=Date.now();
+  for(const row of Object.values(records)){
+   if(checked>=50)break;
+   const s=row.state,locations=(s.missions||[]).filter(m=>m.tracking).length,donations=(s.donationIntents||[]).length;
+   trackPrune(s,now);donationPrune(s,now);
+   const removed=locations-(s.missions||[]).filter(m=>m.tracking).length,deleted=donations-(s.donationIntents||[]).length;
+   if(!removed&&!deleted)continue;
+   checked++;updated++;row.revision++;locationsRemoved+=removed;donationsRemoved+=deleted;
+  }
+  if(updated)await this.write(records);
+  return {checked,updated,locationsRemoved,donationsRemoved,conflicts:0};
+ })}
 }

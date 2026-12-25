@@ -1,3 +1,4 @@
+import {MailTransportError,mailOutcomeOf} from './mail-service.js';
 // Site-native email/password accounts. The hosting platform's trusted identity
 // remains separate for existing coordinator accounts. Never infer a role here.
 const AUTH_COOKIE='__Host-mm_session';
@@ -36,7 +37,7 @@ export class D1AppAuthStore{
  async endSession(hash){await this.db.prepare('DELETE FROM app_sessions WHERE token_hash=?').bind(hash).run()}
  async cleanup(now){await this.db.prepare('DELETE FROM app_sessions WHERE expires_at<=?').bind(now).run();await this.db.prepare('DELETE FROM app_auth_limits WHERE bucket<?').bind(Math.floor(now/900)-2).run();await this.db.prepare('DELETE FROM app_auth_tokens WHERE expires_at<=?').bind(now).run()}
  async hit(key,bucket){const r=await this.db.prepare('INSERT INTO app_auth_limits(key,bucket,count) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();return r?.count??99999}
- async addToken(hash,id,purpose,now,expires){await this.db.prepare('INSERT INTO app_auth_tokens(token_hash,account_id,purpose,created_at,expires_at) VALUES(?,?,?,?,?)').bind(hash,id,purpose,now,expires).run()}
+ async addToken(hash,id,purpose,now,expires){await this.db.prepare('DELETE FROM app_auth_tokens WHERE account_id=? AND expires_at<=?').bind(id,now).run();await this.db.prepare('INSERT INTO app_auth_tokens(token_hash,account_id,purpose,created_at,expires_at) VALUES(?,?,?,?,?)').bind(hash,id,purpose,now,expires).run()}
  async removeToken(hash){await this.db.prepare('DELETE FROM app_auth_tokens WHERE token_hash=?').bind(hash).run()}
  async consumeVerification(hash,accountId,now){
   // Conditional update, session invalidation, token deletion in one D1 transaction.
@@ -78,8 +79,10 @@ async function authLink(store,account,purpose,now,mailer,origin){
  const url=origin+(purpose==='verify'?'/verify':'/reset')+'#token='+token;
  try{
   const accepted=await mailer({to:account.email,subject:purpose==='verify'?'Verify your MadadMesh email':'Reset your MadadMesh password',text:purpose==='verify'?('Verify your email using '+url+'. Sign in to the account you registered with before opening the verification link. Link expires in 24 hours. If you did not register, ignore this message.'):('Reset your password using '+url+'. Link expires in 30 minutes. If you did not request this, ignore this message.'),idempotencyKey:purpose+'-'+hash});
-  if(accepted===false||accepted?.accepted===false)throw Error('Mail transport rejected');
- }catch(e){await store.removeToken(hash).catch(()=>{});throw e}
+  if(accepted===false||accepted?.accepted===false)throw new MailTransportError('definitive');
+  if(!accepted?.accepted)throw new MailTransportError('uncertain');
+  return 'accepted';
+ }catch(e){if(mailOutcomeOf(e)==='definitive'){await store.removeToken(hash).catch(()=>{});throw e}return 'uncertain'}
 }
 export async function handleAppAuth(request,{store,pepper,requireVerified=false,mailer,publicOrigin}={}){
  const url=new URL(request.url),path=url.pathname,method=request.method,ready=!!store&&typeof pepper==='string'&&pepper.length>=32;
@@ -130,14 +133,14 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
   if(registration&&input.consent!==true)return authJSON({error:'Confirm the account and privacy notice.'},400);
   if(registration&&requireVerified&&!mailConfigured)return authJSON({error:'Email delivery is not configured. Registration is temporarily unavailable.'},503);
   if(await store.hit('email:'+emailKey,bucket)>8)return authJSON({error:'Too many attempts. Wait 15 minutes.'},429);
-  let account=await store.account(email);
+  let account=await store.account(email),verificationDelivery;
   if(registration){
    const salt=authRandom(24),password_hash=await authPasswordHash(password,salt,pepper);
    if(account)return authJSON({error:'Unable to create this account. Sign in or recover access.'},409);
    account={id:crypto.randomUUID(),email,salt,password_hash,created_at:now,verified_at:null};
    if(!await store.createAccount(account))return authJSON({error:'Unable to create this account. Sign in or recover access.'},409);
    if(mailConfigured){
-    try{await authLink(store,account,'verify',now,mailer,origin)}
+    try{verificationDelivery=await authLink(store,account,'verify',now,mailer,origin)}
     catch{if(requireVerified)return authJSON({error:'Account created, but verification email could not be sent. Sign in and request another email.'},503)}
    }
   }else{
@@ -148,6 +151,6 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
   const token=authRandom(32);
   if(!await store.addSession(await authHash(token),account.id,now+AUTH_TTL,account.password_hash))return authJSON({error:'Credentials changed. Sign in again.'},409);
   if(Math.random()<0.02)await store.cleanup(now).catch(()=>{});
-  return authJSON(sessionResult(authPublicAccount(account)),registration?201:200,authCookie(token,AUTH_TTL));
+  return authJSON({...sessionResult(authPublicAccount(account)),...(verificationDelivery?{verificationDelivery}:{})},registration?201:200,authCookie(token,AUTH_TTL));
  }catch{return authJSON({error:'Account service is temporarily unavailable.'},503)}
 }

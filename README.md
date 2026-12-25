@@ -24,6 +24,18 @@ Implemented, tested locally and deployed publicly. 78/78 automated tests and Rea
 - Capture-time GPS visibility expiry and next-write pruning, narrower provider visibility; protected bounded maintenance endpoint purges dormant expired points when invoked. Production maintenance scheduling and backup retention still require configuration.
 - Admin coordination center shows real request, allocation/provider, rider and receipt stages, audit and live shortages. GitHub CI is configured for pull requests and main pushes.
 
+## v0.9.1 pilot integrity and redesigned interface candidate
+- Record actual provider custody and deduct the per-allocation stock exactly once; aggregate rider pickup does not repeat the debit. Actual post-handoff counts and unsafe transfer discrepancies are retained for incident review.
+- Record truthful shortages, release blocked uncollected commitments with explicit no-handoff confirmation, allow immediate hub suspension, and reassign pre-custody requests without erasing the original record. Coordinator alone oversees active mission reassignment/release.
+- Preserve verified partial deliveries after cancelling outstanding demand; separate effective requested, original requested, cancelled outstanding, reported free and fresh safe allocatable units. Display actual residual mission quantities. Historical partial pledge amounts require review, not payment.
+- Recovery for accountless recipients requires a separately authorized independent in-person attestation and coordinator-confirmed bearer renewal; revoke old reference and outstanding code. This remains participant attestation, not independently certified identity.
+- Retire old provider/rider entities on member revocation; never transfer prior operational history or approval to replacement representative. Expanded token-gated bounded retention endpoint removes expired GPS and contribution-intent/contact records from dormant workspaces; deployment scheduler and backup policy still required.
+- Improved assisted form, pending state, member-revocation decision and location stop behavior. Addressed Sprint A and priority Sprint B controls; no production data changed during development.
+
+- Durable decision notifications with uncertain outcomes and explicit safe retries; application expiry/capacity; atomic coordinator claim quota and setup throttles.
+- Idempotent contribution intentions (not payments); evidence-only AI intake with quota and approved role membership; rider availability, pre-custody decline/reassignment and enforced pickup schedules.
+- Antigravity public and role UX redesign integrated with safety contracts, optimized illustrative imagery, CSP and private browser-origin controls. See CHANGELOG for verification and remaining real-world readiness gates.
+
 ## Architecture
 - network-engine.js, pilot-safeguards.js, mission-safety.js, partial-delivery.js, tracking.js: domain rules.
 - network-api.js, network-store-d1.js, network-store-node.js: authenticated API, workspace JSON CAS, persistence.

@@ -77,7 +77,7 @@ test('rescheduling is audited and cannot override physical handoff',async()=>{
  await act('citizen','request.reschedule',{requestId:request,neededBy:future});assert.equal(s.requests[0].neededBy,future);
  await act('citizen','request.match',{requestId:request});await act('provider','allocation.decide',{allocationId:s.allocations[0].id,accept:true});
  const mission=(await act('owner','mission.dispatch',{requestId:request,riderId:rider})).id;await act('owner','mission.reschedule',{missionId:mission,pickupAt:future});assert.equal(s.missions[0].scheduledPickupAt,future);
- await act('rider','mission.accept',{missionId:mission});await act('provider','tracking.providerConfirm',{missionId:mission,allocationId:s.allocations[0].id,confirmed:true});
+ await act('rider','mission.accept',{missionId:mission});await assert.rejects(()=>act('provider','tracking.providerConfirm',{missionId:mission,allocationId:s.allocations[0].id,confirmed:true}),e=>e.status===409);s.missions[0].scheduledPickupAt=new Date(Date.now()-1000).toISOString();await act('provider','tracking.providerConfirm',{missionId:mission,allocationId:s.allocations[0].id,confirmed:true});
  await assert.rejects(()=>act('owner','mission.reschedule',{missionId:mission,pickupAt:new Date(Date.now()+7200000).toISOString()}),e=>e.status===409);
  assert.ok(s.events.some(e=>e.action==='mission.reschedule'));
 });

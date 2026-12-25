@@ -1,53 +1,713 @@
-import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import {HeartHandshake,Warehouse,Truck,HandHeart,Activity,LockKeyhole,ShieldCheck,Eye,EyeOff,Mail,CheckCircle2} from 'lucide-react';
-import {api} from './api';
-import './auth-page.css';
-export const participantRoles=['citizen','provider','rider','sponsor','observer'] as const;
-type Role=typeof participantRoles[number];
-const cards=[{id:'citizen',name:'Citizen / Recipient',desc:'Request essential aid',Icon:HeartHandshake},{id:'provider',name:'Provider',desc:'Offer supplies and inventory',Icon:Warehouse},{id:'rider',name:'Rider',desc:'Coordinate delivery missions',Icon:Truck},{id:'sponsor',name:'Sponsor',desc:'Support community missions',Icon:HandHeart},{id:'observer',name:'Observer',desc:'View aggregate impact',Icon:Activity}] as const;
-export type AuthSession={ready?:boolean;authenticated:boolean;account?:{id:string;email:string;emailVerified:boolean};verificationRequired?:boolean;verificationEnforced?:boolean;mailConfigured?:boolean};
-export const getAccountSession=()=>api<AuthSession>('/api/auth/session');
-export const signOutAccount=()=>api<{ok:boolean}>('/api/auth/logout',{});
-const genericMail="If the account is eligible and email service is available, a link will be sent. Check your inbox and spam folder.";
-const errText=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
-function CenterCard({title,children}:{title:string;children:ReactNode}){return <div className="auth-shell"><header className="auth-header"><a className="auth-brand" href="/"><HeartHandshake size={27}/><strong>MadadMesh</strong></a><a href="/">Back to public website</a></header><main className="auth-centered"><section className="auth-card"><div className="auth-icon"><Mail size={26}/></div><h1 className="auth-center-title">{title}</h1>{children}</section></main><footer>MadadMesh · Role-based access · Private participant records</footer></div>}
-export function VerificationPending({accountEmail,admin=false,continueHref,mailConfigured}: {accountEmail:string;admin?:boolean;continueHref?:string;mailConfigured?:boolean}){
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
- const retry=async()=>{setBusy(true);setError('');setNotice('');try{await api('/api/auth/resend',{email:accountEmail});setNotice(genericMail)}catch(e){setError(errText(e,'Unable to request a verification link. Try again later.'))}finally{setBusy(false)}};
- return <CenterCard title="Verify your email"><p>Your email address needs verification before you can continue to the workspace.</p><p className="auth-email-display">{accountEmail}</p>{mailConfigured===false&&<p className="auth-note">Verification email service is not available right now. Access remains pending until a valid verification link can be used.</p>}{mailConfigured!==false&&<p>Open the verification link in your email. Email verification confirms control of that address, not your identity or your role approval.</p>}<div className="auth-center-actions"><button className="button primary" type="button" disabled={busy||!accountEmail||mailConfigured===false} onClick={()=>void retry()}>{busy?'Requesting…':'Resend verification link'}</button><a className="button secondary" href={continueHref||(admin?'/admin':'/portal')}>Continue after verifying</a><button type="button" className="button secondary" disabled={busy} onClick={async()=>{try{await signOutAccount();location.assign(admin?'/admin':'/login')}catch{setError('Unable to sign out. Try again.')}}}>Use a different account</button></div>{notice&&<p className="auth-success" role="status">{notice}</p>}{error&&<p className="auth-error" role="alert">{error}</p>}</CenterCard>
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import {
+  Activity,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  HandHeart,
+  HeartHandshake,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  Truck,
+  Warehouse,
+} from 'lucide-react';
+import { api } from './api';
+import { Banner, BrandMark, Button, Field, Input } from './components/ui';
+import './auth/auth.css';
+
+export const participantRoles = ['citizen', 'provider', 'rider', 'sponsor', 'observer'] as const;
+type Role = (typeof participantRoles)[number];
+
+const cards = [
+  { id: 'citizen', name: 'Citizen / Recipient', desc: 'Request essential aid and verify receipt', Icon: HeartHandshake },
+  { id: 'provider', name: 'Provider', desc: 'Confirm actual stock and reservations', Icon: Warehouse },
+  { id: 'rider', name: 'Rider', desc: 'Carry out assigned delivery missions', Icon: Truck },
+  { id: 'sponsor', name: 'Sponsor', desc: 'Record pledges toward delivery quotes', Icon: HandHeart },
+  { id: 'observer', name: 'Observer', desc: 'View aggregate impact and shortages', Icon: Activity },
+] as const;
+
+export type AuthSession = {
+  ready?: boolean;
+  authenticated: boolean;
+  account?: { id: string; email: string; emailVerified: boolean };
+  verificationRequired?: boolean;
+  verificationEnforced?: boolean;
+  mailConfigured?: boolean;
+  verificationDelivery?: 'accepted' | 'uncertain';
+};
+
+export const getAccountSession = () => api<AuthSession>('/api/auth/session');
+export const signOutAccount = () => api<{ ok: boolean }>('/api/auth/logout', {});
+
+const genericMail =
+  'If the account is eligible and email service is available, a link will be sent. Check your inbox and spam folder.';
+const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+function AuthChrome({ children }: { children: ReactNode }) {
+  return (
+    <div className="auth-page">
+      <header className="auth-topbar">
+        <a className="auth-brand" href="/">
+          <BrandMark size={34} />
+          <span>
+            <strong>
+              Madad<span>Mesh</span>
+            </strong>
+            <small>Civic Aid Coordination</small>
+          </span>
+        </a>
+        <a className="mm-btn mm-btn--secondary mm-btn--sm" href="/">
+          <ArrowLeft size={14} aria-hidden="true" />
+          Public website
+        </a>
+      </header>
+      {children}
+      <footer className="auth-footer">
+        MadadMesh · Server-authorized role access · Private participant records
+      </footer>
+    </div>
+  );
 }
-export function EmailVerificationPage({reset=false}:{reset?:boolean}){
- const token=useRef(new URLSearchParams(location.hash.slice(1)).get('token')||'');
- const [busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
- useEffect(()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search)},[]);
- async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setError('');if(!token.current){setError('This link is incomplete. Request a new link from the sign-in page.');return}if(reset&&password!==confirm){setError('Passwords do not match.');return}setBusy(true);try{await api(reset?'/api/auth/reset':'/api/auth/verify',{token:token.current,...(reset?{password}:{})});token.current='';setPassword('');setConfirm('');setDone(true)}catch(e){setError(errText(e,'This link is invalid or expired. Request a new one.'))}finally{setBusy(false)}}
- return <CenterCard title={reset?'Choose a new password':'Verify your email'}>{done?<><div className="auth-success" role="status"><CheckCircle2 size={22}/><strong>{reset?'Password updated.':'Email verified.'}</strong></div><p>{reset?'Sign in using your new password.':'You can now sign in and continue your application. Coordinator approval remains separate.'}</p><a className="button primary" href="/login">Go to sign in</a></>:<><p>{reset?'Use a new, unique password of at least 12 characters.':'Confirm that you want to verify this account.'}</p>{!token.current?<><p className="auth-error" role="alert">This link is missing its token.</p><a className="button secondary" href="/login">Return to sign in</a></>:<form className="form" onSubmit={submit}>{reset&&<><label className="field"><span>New password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label><label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirm} onChange={e=>setConfirm(e.target.value)}/></label></>}<button type="submit" className="button primary" disabled={busy}>{busy?'Please wait…':reset?'Reset password':'Verify email'}</button></form>}{error&&<p className="auth-error" role="alert">{error}</p>}</>}</CenterCard>
+
+function CenterCard({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <AuthChrome>
+      <main className="auth-centered">
+        <motion.section
+          className="auth-panel"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <div className="auth-panel-icon">{icon || <Mail size={20} aria-hidden="true" />}</div>
+          <h1 className="auth-center-title">{title}</h1>
+          {children}
+        </motion.section>
+      </main>
+    </AuthChrome>
+  );
 }
-export default function AuthPage({admin=false}:{admin?:boolean}){
- const params=new URLSearchParams(location.search);
- const initial=params.get('role')||params.get('apply');
- const [role,setRole]=useState<Role|''>(participantRoles.includes(initial as Role)?initial as Role:'');
- const [mode,setMode]=useState<'login'|'register'|'forgot'>(params.get('mode')==='register'?'register':'login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[consent,setConsent]=useState(false),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[existing,setExisting]=useState<AuthSession|null>(null),[pending,setPending]=useState<AuthSession|null>(null);
- useEffect(()=>{let active=true;void getAccountSession().then(s=>{if(active)setExisting(s)}).catch(()=>{});return()=>{active=false}},[]);
- const target=()=>admin?'/admin':'/portal?'+new URLSearchParams({...(role?{apply:role}:{}),...(params.get('workspace')?{workspace:params.get('workspace')!}:{})});
- function changeMode(next:'login'|'register'|'forgot'){setMode(next);setPassword('');setConfirm('');setError('');setNotice('')}
- async function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();setError('');setNotice('');
-  if(mode!=='forgot'&&!admin&&!role){setError('Choose a participant role first.');return}
-  if(mode==='register'&&password!==confirm){setError('Passwords do not match.');return}
-  setBusy(true);
-  try{if(mode==='forgot'){await api('/api/auth/forgot',{email});setNotice(genericMail);return}
-   const s=await api<AuthSession>('/api/auth/'+(mode==='register'?'register':'login'),{email,password,...(mode==='register'?{consent}:{})});
-   if(s.verificationRequired&&!s.account?.emailVerified){setPending(s);setPassword('');setConfirm('');return}location.assign(target())}
-  catch(e){setError(errText(e,'Account service unavailable.'))}
-  finally{setBusy(false)}
- }
- if(pending)return <VerificationPending accountEmail={pending.account?.email||email} admin={admin} continueHref={target()} mailConfigured={pending.mailConfigured}/>;
- return <div className="auth-shell"><header className="auth-header"><a className="auth-brand" href="/"><HeartHandshake size={27}/> <strong>MadadMesh</strong></a><a href="/">Back to public website</a></header><main className="auth-main"><section className="auth-intro"><div className="auth-icon"><ShieldCheck size={28}/></div><p className="auth-eyebrow">{admin?'ADMINISTRATION':'SECURE PARTICIPANT ACCESS'}</p><h1>{admin?'Coordinator sign in.':'Choose your role.'}</h1><p>{admin?'Administrator access requires authorized membership. Creating a coordinator workspace requires the private setup code.':'Use your own email and password. Your requested role is reviewed by the network coordinator; selecting it does not grant permission.'}</p>{!admin&&<div className="auth-roles" aria-label="Participant roles">{cards.map(({id,name,desc,Icon})=><button key={id} type="button" aria-pressed={role===id} className={role===id?'chosen':''} onClick={()=>setRole(id)}><Icon size={24}/><span><strong>{name}</strong><small>{desc}</small></span>{role===id&&<ShieldCheck size={18}/>}</button>)}</div>}</section><section className="auth-card"><div className="auth-icon"><LockKeyhole size={26}/></div><h2>{mode==='register'?'Create your account':mode==='forgot'?'Reset your password':'Welcome back'}</h2><p>{mode==='forgot'?'Enter your account email to request a password-reset link.':admin?'Sign in to your administrator account.':'Sign in to your selected role or create a new account.'}</p>
- {existing?.authenticated&&<div className="auth-existing"><p>Signed in as {existing.account?.email}.</p><button className="button primary" disabled={!admin&&!role} onClick={()=>existing.verificationRequired&&!existing.account?.emailVerified?setPending(existing):location.assign(target())}>Continue as {role||'coordinator'}</button><button className="button secondary" onClick={async()=>{try{await signOutAccount();setExisting(null)}catch{setError('Could not sign out; try again.')}}}>Use a different account</button></div>}
- <div className="auth-tabs" role="group" aria-label="Account action"><button type="button" aria-pressed={mode==='login'} onClick={()=>changeMode('login')}>Sign in</button><button type="button" aria-pressed={mode==='register'} onClick={()=>changeMode('register')}>Register</button></div>
- <form onSubmit={submit} className="form"><label className="field"><span>Email address</span><input type="email" value={email} required maxLength={254} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com"/></label>{mode!=='forgot'&&<label className="field"><span>Password</span><div className="auth-password"><input type={show?'text':'password'} value={password} required minLength={12} maxLength={128} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='register'?'new-password':'current-password'} placeholder="At least 12 characters"/><button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>{show?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>}{mode==='register'&&<><label className="field"><span>Confirm password</span><input type={show?'text':'password'} value={confirm} required minLength={12} maxLength={128} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password"/></label><label className="auth-consent"><input type="checkbox" checked={consent} required onChange={e=>setConsent(e.target.checked)}/> <span>I agree to use my email as my sign-in identifier. I understand the coordinator must independently approve my role.</span></label></>}
- {error&&<p className="auth-error" role="alert">{error}</p>}{notice&&<p className="auth-success" role="status">{notice}</p>}<button className="button primary" type="submit" disabled={busy||(mode!=='forgot'&&!admin&&!role)}>{busy?'Please wait…':mode==='register'?'Create account':mode==='forgot'?'Request reset link':'Sign in'}</button></form>{mode==='login'&&<button type="button" className="auth-text-button" onClick={()=>changeMode('forgot')}>Forgot password?</button>}<p className="auth-note">Email verification and reset links require the account email service. Verifying email does not certify identity or grant a role.</p>
- {admin&&existing?.verificationEnforced===false&&<a className="button secondary" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">Existing coordinator: sign in with ChatGPT</a>}
- </section></main><footer>MadadMesh · Role-based access · Private participant records</footer></div>
+
+export function VerificationPending({
+  accountEmail,
+  admin = false,
+  continueHref,
+  mailConfigured,
+  verificationDelivery,
+}: {
+  accountEmail: string;
+  admin?: boolean;
+  continueHref?: string;
+  mailConfigured?: boolean;
+  verificationDelivery?: 'accepted' | 'uncertain';
+}) {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const retry = async () => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api('/api/auth/resend', { email: accountEmail });
+      setNotice(genericMail);
+    } catch (e) {
+      setError(errText(e, 'Unable to request a verification link. Try again later.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <CenterCard title="Verify your email address" icon={<Mail size={20} aria-hidden="true" />}>
+      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
+        Email verification is required before entering a workspace.
+      </p>
+      <div className="auth-email-chip">{accountEmail}</div>
+
+      {mailConfigured === false ? (
+        <Banner tone="warn">
+          Verification email service is temporarily unavailable. Access remains pending until a valid link can
+          be used.
+        </Banner>
+      ) : (
+        <Banner tone="info">
+          Open the verification link in your inbox if it arrives. Email verification confirms address possession only—it
+          does not certify identity or grant coordinator approval.
+        </Banner>
+      )}
+
+      {verificationDelivery === 'uncertain' && (
+        <Banner tone="warn" role="status">
+          Email delivery could not be confirmed. The original link remains valid if it arrives; check your inbox and spam folder before requesting another.
+        </Banner>
+      )}
+
+      <div className="mm-stack" style={{ gap: '0.6rem' }}>
+        <Button
+          variant="primary"
+          full
+          disabled={busy || !accountEmail || mailConfigured === false}
+          onClick={() => void retry()}
+        >
+          {busy ? 'Requesting link…' : 'Resend verification link'}
+        </Button>
+        <a className="mm-btn mm-btn--secondary mm-btn--full" href={continueHref || (admin ? '/admin' : '/portal')}>
+          Continue after verifying
+        </a>
+        <Button
+          variant="secondary"
+          full
+          disabled={busy}
+          onClick={async () => {
+            try {
+              await signOutAccount();
+              location.assign(admin ? '/admin' : '/login');
+            } catch {
+              setError('Unable to sign out. Try again.');
+            }
+          }}
+        >
+          Use a different account
+        </Button>
+      </div>
+
+      {notice && (
+        <Banner tone="good" role="status">
+          {notice}
+        </Banner>
+      )}
+      {error && (
+        <Banner tone="error" role="alert">
+          {error}
+        </Banner>
+      )}
+    </CenterCard>
+  );
+}
+
+export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
+  const token = useRef(new URLSearchParams(location.hash.slice(1)).get('token') || '');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }, []);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    if (!token.current) {
+      setError('This link is incomplete. Request a new link from the sign-in page.');
+      return;
+    }
+    if (reset && password !== confirm) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(reset ? '/api/auth/reset' : '/api/auth/verify', {
+        token: token.current,
+        ...(reset ? { password } : {}),
+      });
+      token.current = '';
+      setPassword('');
+      setConfirm('');
+      setDone(true);
+    } catch (e) {
+      setError(errText(e, 'This link is invalid or expired. Request a new one.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <CenterCard
+      title={reset ? 'Choose a new password' : 'Confirm email verification'}
+      icon={done ? <CheckCircle2 size={20} aria-hidden="true" /> : <LockKeyhole size={20} aria-hidden="true" />}
+    >
+      {done ? (
+        <>
+          <Banner tone="good" title={reset ? 'Password updated' : 'Email verified'} role="status">
+            {reset
+              ? 'Sign in with your new password. Earlier sessions have been invalidated.'
+              : 'You can now sign in and continue your application. Coordinator approval remains a separate step.'}
+          </Banner>
+          <a className="mm-btn mm-btn--primary mm-btn--full" href="/login">
+            Go to sign in
+          </a>
+        </>
+      ) : (
+        <>
+          <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
+            {reset
+              ? 'Enter a new, unique password of at least 12 characters.'
+              : 'Confirm below to verify possession of this email address.'}
+          </p>
+          {!token.current ? (
+            <>
+              <Banner tone="error" role="alert">
+                This link is missing its verification token.
+              </Banner>
+              <a className="mm-btn mm-btn--secondary mm-btn--full" href="/login">
+                Return to sign in
+              </a>
+            </>
+          ) : (
+            <form className="mm-form" onSubmit={submit}>
+              {reset && (
+                <>
+                  <Field label="New password">
+                    <div className="auth-password-wrap">
+                      <Input
+                        type={show ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        minLength={12}
+                        maxLength={128}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="auth-eye-btn"
+                        aria-label={show ? 'Hide password' : 'Show password'}
+                        onClick={() => setShow((v) => !v)}
+                      >
+                        {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </Field>
+                  <Field label="Confirm new password">
+                    <Input
+                      type={show ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      maxLength={128}
+                      value={confirm}
+                      onChange={(e) => setConfirm(e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
+              <Button type="submit" variant="primary" full disabled={busy}>
+                {busy ? 'Please wait…' : reset ? 'Reset password' : 'Verify email'}
+              </Button>
+            </form>
+          )}
+          {error && (
+            <Banner tone="error" role="alert">
+              {error}
+            </Banner>
+          )}
+        </>
+      )}
+    </CenterCard>
+  );
+}
+
+export default function AuthPage({ admin = false }: { admin?: boolean }) {
+  const params = new URLSearchParams(location.search);
+  const initial = params.get('role') || params.get('apply');
+  const [role, setRole] = useState<Role | ''>(
+    participantRoles.includes(initial as Role) ? (initial as Role) : '',
+  );
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(
+    params.get('mode') === 'register' ? 'register' : 'login',
+  );
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [existing, setExisting] = useState<AuthSession | null>(null);
+  const [pending, setPending] = useState<{session:AuthSession;href:string;email:string} | null>(null);
+  const [sessionError,setSessionError]=useState('');
+  const operation=useRef(false),mounted=useRef(true);
+
+  useEffect(() => {
+    let active = true;
+    mounted.current=true;
+    void getAccountSession()
+      .then((s) => {
+        if (active && !operation.current) setExisting(s);
+      })
+      .catch(() => {if(active&&!operation.current)setSessionError('Could not check your existing session. You can still try signing in.')});
+    return () => {
+      active = false;
+      mounted.current=false;
+    };
+  }, []);
+
+  const target = () =>
+    admin
+      ? '/admin'
+      : '/portal?' +
+        new URLSearchParams({
+          ...(role ? { apply: role } : {}),
+          ...(params.get('workspace') ? { workspace: params.get('workspace')! } : {}),
+        });
+
+  function changeMode(next: 'login' | 'register' | 'forgot') {
+    if(operation.current)return;
+    setMode(next);
+    setPassword('');
+    setConfirm('');
+    setError('');
+    setNotice('');
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if(operation.current)return;
+    setError('');
+    setNotice('');
+    if (mode !== 'forgot' && !admin && !role) {
+      setError('Choose a participant role first.');
+      return;
+    }
+    if (mode === 'register' && password !== confirm) {
+      setError('Passwords do not match.');
+      return;
+    }
+    operation.current=true;
+    setBusy(true);
+    setSessionError('');
+    const submission={mode,email,password,consent,href:target()};
+    try {
+      if (submission.mode === 'forgot') {
+        await api('/api/auth/forgot', { email:submission.email });
+        if(mounted.current)setNotice(genericMail);
+        return;
+      }
+      const session = await api<AuthSession>('/api/auth/' + (submission.mode === 'register' ? 'register' : 'login'), {
+        email:submission.email,
+        password:submission.password,
+        ...(submission.mode === 'register' ? { consent:submission.consent } : {}),
+      });
+      if(!mounted.current)return;
+      if (session.verificationRequired && !session.account?.emailVerified) {
+        setPending({session,href:submission.href,email:submission.email});
+        setPassword('');
+        setConfirm('');
+        return;
+      }
+      location.assign(submission.href);
+    } catch (e) {
+      if(mounted.current)setError(errText(e, 'Account service unavailable. Try again.'));
+    } finally {
+      operation.current=false;
+      if(mounted.current)setBusy(false);
+    }
+  }
+
+  if (pending) {
+    return (
+      <VerificationPending
+        accountEmail={pending.session.account?.email || pending.email}
+        admin={admin}
+        continueHref={pending.href}
+        mailConfigured={pending.session.mailConfigured}
+        verificationDelivery={pending.session.verificationDelivery}
+      />
+    );
+  }
+
+  return (
+    <AuthChrome>
+      <main className="auth-grid">
+        <motion.section
+          className="auth-intro"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28 }}
+        >
+          <p className="auth-eyebrow">
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>{admin ? 'Coordinator Administration' : 'Participant Portal'}</span>
+          </p>
+          <h1>{admin ? 'Coordinator sign in.' : 'Select your role.'}</h1>
+          <p>
+            {admin
+              ? 'Authorized coordinator access only. Creating a new network workspace requires the private setup code.'
+              : 'Use your own email and password. Selecting a role starts an application—access is only granted after coordinator review.'}
+          </p>
+
+          {admin ? (
+            <figure className="auth-admin-photo">
+              <img
+                src="/assets/hero-coordination.jpg"
+                alt="Sunlit community courtyard prepared for organized aid coordination"
+                width={1376}
+                height={768}
+              />
+              <figcaption>
+                Separate coordinator entrance. Email verification does not grant administrator permissions.
+              </figcaption>
+            </figure>
+          ) : (
+            <div className="auth-roles" role="group" aria-label="Participant roles">
+              {cards.map(({ id, name, desc, Icon }) => {
+                const chosen = role === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={chosen}
+                    disabled={busy}
+                    className={`auth-role-option ${chosen ? 'chosen' : ''}`}
+                    onClick={() => {if(!operation.current)setRole(id)}}
+                  >
+                    <span className="auth-role-icon">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <span className="auth-role-copy">
+                      <strong>{name}</strong>
+                      <small>{desc}</small>
+                    </span>
+                    {chosen && <CheckCircle2 size={18} color="var(--teal)" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </motion.section>
+
+        <motion.section
+          className="auth-panel"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.05 }}
+        >
+          <div className="auth-panel-head">
+            <div className="auth-panel-icon">
+              <LockKeyhole size={20} aria-hidden="true" />
+            </div>
+            <h2>
+              {mode === 'register'
+                ? 'Create your account'
+                : mode === 'forgot'
+                  ? 'Reset your password'
+                  : 'Welcome back'}
+            </h2>
+            <p>
+              {mode === 'forgot'
+                ? 'Enter your account email to request a single-use reset link.'
+                : admin
+                  ? 'Sign in to manage your authorized workspace.'
+                  : 'Sign in to your selected role or register a new account.'}
+            </p>
+          </div>
+
+          {sessionError && <Banner tone="error" role="alert">{sessionError}</Banner>}
+          {existing?.authenticated && (
+            <div className="auth-existing">
+              <p>Signed in as {existing.account?.email}</p>
+              <div className="mm-actions">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busy || (!admin && !role)}
+                  onClick={() => {
+                    if(operation.current)return;
+                    const href=target();
+                    if(existing.verificationRequired&&!existing.account?.emailVerified)setPending({session:existing,href,email:existing.account?.email||email});
+                    else location.assign(href);
+                  }}
+                >
+                  Continue as {role || 'coordinator'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={async () => {
+                    if(operation.current)return;
+                    operation.current=true;setBusy(true);
+                    try {
+                      await signOutAccount();
+                      if(mounted.current)setExisting(null);
+                    } catch {
+                      if(mounted.current)setError('Could not sign out; try again.');
+                    } finally {
+                      operation.current=false;if(mounted.current)setBusy(false);
+                    }
+                  }}
+                >
+                  Use different account
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="auth-tabs" role="group" aria-label="Account mode">
+            <button type="button" disabled={busy} aria-pressed={mode === 'login'} onClick={() => changeMode('login')}>
+              Sign in
+            </button>
+            <button type="button" disabled={busy} aria-pressed={mode === 'register'} onClick={() => changeMode('register')}>
+              Register
+            </button>
+          </div>
+
+          <form onSubmit={submit} className="mm-form">
+            <Field label="Email address">
+              <Input
+                type="email"
+                value={email}
+                disabled={busy}
+                required
+                maxLength={254}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="you@example.com"
+              />
+            </Field>
+
+            {mode !== 'forgot' && (
+              <Field label="Password">
+                <div className="auth-password-wrap">
+                  <Input
+                    type={show ? 'text' : 'password'}
+                    value={password}
+                    disabled={busy}
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                    placeholder="At least 12 characters"
+                  />
+                  <button
+                    type="button"
+                    className="auth-eye-btn"
+                    disabled={busy}
+                    aria-label={show ? 'Hide password' : 'Show password'}
+                    onClick={() => setShow((v) => !v)}
+                  >
+                    {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </Field>
+            )}
+
+            {mode === 'register' && (
+              <>
+                <Field label="Confirm password">
+                  <Input
+                    type={show ? 'text' : 'password'}
+                    value={confirm}
+                    disabled={busy}
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                </Field>
+                <label className="mm-check-row">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    disabled={busy}
+                    required
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  <span>
+                    I agree to use my email as my sign-in identifier. I understand the coordinator must
+                    independently approve my role.
+                  </span>
+                </label>
+              </>
+            )}
+
+            {error && (
+              <Banner tone="error" role="alert">
+                {error}
+              </Banner>
+            )}
+            {notice && (
+              <Banner tone="good" role="status">
+                {notice}
+              </Banner>
+            )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              full
+              disabled={busy || (mode !== 'forgot' && !admin && !role)}
+            >
+              {busy
+                ? 'Please wait…'
+                : mode === 'register'
+                  ? 'Create account'
+                  : mode === 'forgot'
+                    ? 'Request reset link'
+                    : 'Sign in'}
+            </Button>
+          </form>
+
+          {mode === 'login' && (
+            <button
+              type="button"
+              className="mm-btn mm-btn--link"
+              disabled={busy}
+              style={{ justifySelf: 'start', paddingInline: 0 }}
+              onClick={() => changeMode('forgot')}
+            >
+              Forgot your password?
+            </button>
+          )}
+          {mode === 'forgot' && (
+            <button
+              type="button"
+              className="mm-btn mm-btn--link"
+              disabled={busy}
+              style={{ justifySelf: 'start', paddingInline: 0 }}
+              onClick={() => changeMode('login')}
+            >
+              Back to sign in
+            </button>
+          )}
+
+          <p className="mm-field-hint">
+            Email verification proves address control only—never independent identity or coordinator approval.
+          </p>
+
+          {admin && existing?.verificationEnforced === false && (
+            <a
+              className="mm-btn mm-btn--secondary mm-btn--full"
+              href="/signin-with-chatgpt?return_to=%2Fadmin"
+              target="_top"
+            >
+              Existing coordinator: sign in with ChatGPT
+            </a>
+          )}
+        </motion.section>
+      </main>
+    </AuthChrome>
+  );
 }

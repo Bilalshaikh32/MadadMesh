@@ -1,5 +1,5 @@
 // Mission safety policy. No incident resolution is a verified delivery.
-import {NetworkError} from './network-engine.js';
+import {NetworkError,liveMissionBelongs,liveAllocationBelongs} from './network-engine.js';
 import {trackClear} from './tracking.js';
 export const MISSION_OTP_COOLDOWN_MS=60_000;
 export const MISSION_OTP_ATTEMPT_LIMIT=10;
@@ -46,7 +46,7 @@ export function missionSafetyAction(s,uid,action,payload={}){
   const mission=s.missions.find(m=>m.id===payload.missionId);
   if(!mission)missionSafetyError(404,'Mission not found.');
   const admin=member.role==='admin';
-  const assignedRider=member.role==='rider'&&member.entityId===mission.riderId;
+  const assignedRider=liveMissionBelongs(mission,member);
   const incidentIds=mission.incident?.residualAllocationIds||mission.allocationIds;
   const allocations=incidentIds.map(id=>s.allocations.find(a=>a.id===id));
   if(allocations.some(a=>!a))missionSafetyError(409,'Mission stock records require review.');
@@ -62,7 +62,7 @@ export function missionSafetyAction(s,uid,action,payload={}){
   if(action==='mission.confirmReturn'){
     if(member.role!=='provider')missionSafetyError(403,'Only the original allocated provider can attest a physical return.');
     if(mission.incident?.status!=='open')missionSafetyError(409,'No open incident to reconcile.');
-    const a=allocations.find(a=>a.id===payload.allocationId&&a.providerId===member.entityId);
+    const a=allocations.find(a=>a.id===payload.allocationId&&liveAllocationBelongs(a,member));
     if(!a||!missionSafetyCollected(mission,a))missionSafetyError(403,'No collected allocation belongs to this provider.');
     if(payload.confirmed!==true||!Number.isInteger(payload.quantity)||payload.quantity<1||payload.quantity>a.qty)missionSafetyError(400,'Confirm the actual physical quantity returned (1–allocated quantity).');
     if(mission.incident.returns[a.id])missionSafetyError(409,'A provider return is already recorded. Resolve discrepancies with the coordinator.');
@@ -71,7 +71,7 @@ export function missionSafetyAction(s,uid,action,payload={}){
   }
   if(action==='mission.reconcile'){
     if(!admin)missionSafetyError(403,'Only the coordinator can reconcile an incident.');
-    if(mission.incident?.status!=='open'||!['accepted','picked-up'].includes(mission.status))missionSafetyError(409,'No active incident to resolve.');
+    if(mission.incident?.status!=='open'||(!['accepted','picked-up'].includes(mission.status)&&!(['offered','awaiting-reassignment'].includes(mission.status)&&Object.keys(mission.incident.unsafeHandoffs||{}).length)))missionSafetyError(409,'No active incident to resolve.');
     if(payload.confirmed!==true||!Array.isArray(payload.outcomes)||payload.outcomes.length!==allocations.length)missionSafetyError(400,'Explicitly confirm an outcome for every allocated quantity.');
     const seen=new Set(),adjust=new Map(),outcomes=[];
     for(const entry of payload.outcomes){
@@ -87,7 +87,7 @@ export function missionSafetyAction(s,uid,action,payload={}){
         const provider=s.providers.find(p=>p.id===a.providerId);
         if(!provider)missionSafetyError(409,'Provider record is missing; manual inventory review required.');
         const key=provider.id+'|'+a.category,group=adjust.get(key)||{provider,category:a.category,qty:0};
-        if(physicallyCollected&&mission.status==='accepted')group.qty+=a.qty;
+        if(physicallyCollected&&mission.status==='accepted'&&!a.custodyDebitedAt&&a.status!=='picked-up')group.qty+=a.qty;
         adjust.set(key,group);
       }
       outcomes.push({allocationId:a.id,returned,lost,collected:expected});
@@ -104,7 +104,7 @@ export function missionSafetyAction(s,uid,action,payload={}){
     if(mission.receiptVerifiedQty>0){mission.status='partially-delivered';mission.partialResolvedAt=missionSafetyNow();}else{mission.status='cancelled';mission.cancelledAt=missionSafetyNow();}delete mission.code;trackClear(s,mission.id);
     const request=s.requests.find(r=>r.id===mission.requestId);
     if(request)request.status='open';
-    for(const p of s.pledges.filter(p=>p.missionId===mission.id&&p.status==='pledged')){p.status='cancelled';p.cancelledAt=missionSafetyNow();p.cancelledReason='incident-resolved';}
+    for(const p of s.pledges.filter(p=>p.missionId===mission.id&&p.status==='pledged')){p.status='cancelled';p.cancelledAt=missionSafetyNow();p.cancelledReason='incident-resolved';if((mission.receiptVerifiedQty||0)>0){p.disposition='partial-receipt-review';p.partialReceiptQty=mission.receiptVerifiedQty;}}
     missionSafetyAudit(s,member,action,mission.id);return {id:mission.id,status:'incident-resolved',stockRecountRequired:adjust.size>0};
   }
   missionSafetyError(400,'Unsupported mission safety action.');

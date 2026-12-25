@@ -20,7 +20,7 @@ function pilotText(v,max,label,optional=false){
   return v.trim();
 }
 function pilotReference(v,label='an internal evidence reference'){
-  if(typeof v!=='string'||!/^[-A-Za-z0-9_.]{3,80}$/.test(v)||/^\d{5,}$/.test(v))pilotFail(400,`Enter ${label}, not identity numbers, uploaded documents, or personal contact details.`);
+  if(typeof v!=='string'||!/^[-A-Za-z0-9_.]{3,80}$/.test(v)||/^\d{5,}$/.test(v)||redactPrivateDetails(v)!==v||/\d{13}|\d{5}[-_.]\d{7}[-_.]\d|(?:^|[^0-9])(?:92[-_.]?)?0?3\d{2}[-_.]?\d{7}(?:$|[^0-9])/.test(v))pilotFail(400,`Enter ${label}, not identity numbers, uploaded documents, or personal contact details.`);
   return v;
 }
 function pilotCount(v,max=1000,min=1){if(!Number.isInteger(v)||v<min||v>max)pilotFail(400,`Enter an integer between ${min} and ${max}.`);return v;}
@@ -34,6 +34,18 @@ function pilotProvider(s,m,id){
 }
 function pilotHub(s,id){const h=s.pilot?.hubs?.find(x=>x.id===id);if(!h)pilotFail(404,'Public handoff hub not found.');return h;}
 function pilotApprovedHub(s,id){const h=pilotHub(s,id);if(h.status!=='approved')pilotFail(409,'Choose an approved public handoff hub.');return h}
+export function pilotAssertRequestHub(s,request){
+  if(!request)pilotFail(409,'Request record is missing.');
+  if(s.pilot?.enabled||request.hubId)pilotResolveHub(s,{hubId:request.hubId,zone:request.zone});
+}
+export function pilotGuestReferenceActive(s,request,now=Date.now()){
+  if(!request?.guestAssisted)return true;
+  const t=s.pilot?.intakes?.find(i=>i.id===request.assistedIntakeId&&i.requestId===request.id&&i.status==='guest-claimed');
+  return !!t?.claimHash&&pilotFuture(t.claimExpiresAt,now)&&!t.claimRevokedAt;
+}
+export function pilotAssertGuestReference(s,request,now=Date.now()){
+  if(!pilotGuestReferenceActive(s,request,now))pilotFail(409,'Recipient reference expired or revoked; arrange supervised recipient recovery before a new dispatch or handoff.');
+}
 export function pilotResolveHub(s,p){
   if(!p.hubId){
     if(s.pilot?.enabled)pilotFail(400,'Choose an approved public handoff hub; private addresses are not accepted.');
@@ -46,7 +58,7 @@ export function pilotResolveHub(s,p){
 export function pilotProviderEligible(s,p,now=Date.now()){
   if(!s.pilot?.enabled)return true;
   const v=p.pilotVerification;
-  return v?.status==='approved'&&!!v.contactName&&!!v.contactEmail&&!!v.reviewedBy&&!!v.reviewReference&&pilotFuture(v.expiresAt,now);
+  return v?.status==='approved'&&(!v.submittedBy||s.members.some(m=>m.role==='provider'&&m.entityId===p.id&&m.id===v.submittedBy))&&!!v.contactName&&!!v.contactEmail&&!!v.reviewedBy&&!!v.reviewReference&&pilotFuture(v.expiresAt,now);
 }
 function pilotCommittedAllocations(s,p,category){
   return (s.allocations||[]).filter(a=>a.providerId===p.id&&a.category===category&&['reserved','accepted'].includes(a.status));
@@ -122,6 +134,26 @@ export function pilotStockPickup(s,p,category,qty,now=Date.now()){
 const pilotWorker=(s,m)=>m.role==='admin'||!!s.pilot?.workers?.includes(m.id);
 async function pilotHash(v){const a=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')}
 function pilotIntake(s,id){const t=s.pilot?.intakes?.find(x=>x.id===id);if(!t)pilotFail(404,'Intake not found.');return t;}
+const PILOT_RECOVERY_TTL=24*60*60000;
+function pilotRecoverableIntake(s,t,now){
+  if(!['pending-recipient','guest-claimed'].includes(t.status))pilotFail(409,'Only an active accountless or unclaimed intake can be recovered.');
+  if(t.status==='pending-recipient'&&t.neededBy&&!pilotFuture(t.neededBy,now))pilotFail(409,'The pending intake deadline passed. Create a new request after reviewing the actual need.');
+  if(t.status==='guest-claimed'){
+    const r=s.requests.find(r=>r.id===t.requestId&&r.guestAssisted);
+    if(!r||!['open','dispatched'].includes(r.status))pilotFail(409,'The assisted request is no longer active.');
+  }
+}
+function pilotInvalidateIntakeReceipt(s,t){
+  for(const mission of s.missions||[])if(mission.requestId===t.requestId&&!['cancelled','delivered','partially-delivered'].includes(mission.status))delete mission.code;
+}
+function pilotRecordRecovery(t,event){
+  t.recoveryHistory??=[];t.recoveryHistory.push(event);if(t.recoveryHistory.length>20)t.recoveryHistory.shift();
+}
+function pilotReferenceState(t,now){
+  if(!['pending-recipient','guest-claimed'].includes(t.status))return 'not-applicable';
+  if(t.claimRevokedAt||!t.claimHash)return 'revoked';
+  return pilotFuture(t.claimExpiresAt,now)?'active':'expired';
+}
 export async function pilotAction(s,m,action,p={},now=Date.now()){
   if(!action.startsWith('pilot.'))return null;
   const date=pilotISO(now);
@@ -145,15 +177,16 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
       if(!['approved','rejected','suspended'].includes(p.decision))pilotFail(400,'Choose a hub review decision.');
       if(h.status===p.decision)pilotFail(409,'Review status already recorded.');
       if(p.decision==='approved'&&p.publicAccessConfirmed!==true)pilotFail(400,'Confirm lawful public access and non-residential handoff arrangements.');
-      if(p.decision!=='approved'&&s.requests.some(r=>r.hubId===h.id&&['open','dispatched'].includes(r.status)))pilotFail(409,'Resolve requests at this hub before removing approval.');
       const ref=pilotReference(p.reviewReference,'a facility permission review reference');
       h.status=p.decision;h.reviewedAt=date;h.reviewedBy=m.id;h.reviewReference=ref;
-      pilotAudit(s,m,action,h.id,now);return {id:h.id,status:h.status};
+      pilotAudit(s,m,action+'.'+p.decision,h.id,now);
+      const affectedRequestIds=p.decision==='approved'?[]:s.requests.filter(r=>r.hubId===h.id&&['open','dispatched'].includes(r.status)).map(r=>r.id);
+      return {id:h.id,status:h.status,affectedRequestIds};
     }
     case 'pilot.provider.submit':{
       if(m.role!=='provider')pilotFail(403,'The provider must submit its own verification.');
       const provider=pilotProvider(s,m,p.providerId);
-      if(provider.pilotVerification?.status==='pending')pilotFail(409,'A verification submission is already pending.');
+      if(provider.pilotVerification?.status==='pending'&&provider.pilotVerification.submittedBy===m.id)pilotFail(409,'A verification submission is already pending.');
       if(!['charity','government','business','community-organization','institution'].includes(p.organizationType))pilotFail(400,'Choose an organization type.');
       const organizationName=pilotText(p.organizationName,100,'organization name'),evidenceReference=pilotReference(p.evidenceReference);
       const contactName=pilotText(p.contactName,100,'authorized contact name');
@@ -168,7 +201,7 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
     }
     case 'pilot.provider.review':{
       pilotAdmin(m);const provider=pilotProvider(s,m,p.providerId),v=provider.pilotVerification;
-      if(!v)pilotFail(409,'Provider must submit verification evidence first.');
+      if(!v||provider.retiredAt||!s.members.some(x=>x.role==='provider'&&x.entityId===provider.id&&(!v.submittedBy||x.id===v.submittedBy)))pilotFail(409,'The active provider representative must submit verification evidence first.');
       if(!['approved','rejected','suspended'].includes(p.decision))pilotFail(400,'Choose a verification decision.');
       if(m.id===v.submittedBy)pilotFail(403,'Submission and verification must be independent.');
       if((p.decision==='approved'||p.decision==='rejected')&&v.status!=='pending')pilotFail(409,'A pending submission is required for approval or rejection.');
@@ -209,12 +242,49 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
       if(t.neededBy&&!pilotFuture(t.neededBy,now))pilotFail(409,'The intake deadline has passed; request a new intake.');
       if(s.requests.length>=200)pilotFail(409,'Request capacity reached.');
       const r={id:pilotId(),requesterId:m.userId,category:t.category,quantity:t.quantity,zone:h.zone,publicHub:h.name,hubId:h.id,description:'',neededBy:t.neededBy,status:'open',createdAt:date,assistedIntakeId:t.id};
-      s.requests.push(r);t.status='claimed';t.requestId=r.id;t.claimedAt=date;delete t.claimHash;pilotAudit(s,m,action,t.id,now);return {id:r.id,requestId:r.id,status:'claimed'};
+      s.requests.push(r);t.status='claimed';t.requestId=r.id;t.claimedAt=date;delete t.claimHash;delete t.recovery;pilotAudit(s,m,action,t.id,now);return {id:r.id,requestId:r.id,status:'claimed'};
+    }
+    case 'pilot.intake.recoveryRequest':{
+      pilotAdmin(m);const t=pilotIntake(s,p.intakeId);pilotRecoverableIntake(s,t,now);
+      const verifier=s.members.find(x=>x.id===p.verifierMemberId);
+      if(!verifier||verifier.role==='admin'||!pilotWorker(s,verifier)||verifier.id===t.submittedBy)pilotFail(400,'Assign an independently authorized worker, not the original submitter or coordinator.');
+      t.recovery={id:pilotId(),verifierMemberId:verifier.id,requestedAt:date,requestedBy:m.id};
+      pilotRecordRecovery(t,{action:'requested',...t.recovery});pilotAudit(s,m,action,t.id,now);
+      return {id:t.id,recoveryRequested:true};
+    }
+    case 'pilot.intake.recoveryAttest':{
+      const t=pilotIntake(s,p.intakeId);pilotRecoverableIntake(s,t,now);
+      const rec=t.recovery;
+      if(m.role==='admin'||!pilotWorker(s,m)||m.id===t.submittedBy||rec?.verifierMemberId!==m.id)pilotFail(403,'Only the assigned independent authorized worker may attest actual recipient recovery.');
+      if(rec.attestedAt||pilotTime(now)-Date.parse(rec.requestedAt)>PILOT_RECOVERY_TTL||Date.parse(rec.requestedAt)>pilotTime(now))pilotFail(409,'A fresh unused recovery assignment is required.');
+      if(p.verifiedInPerson!==true)pilotFail(400,'Confirm that the actual recipient attended and identity/entitlement was checked under the coordinator’s offline procedure. Do not store identity documents.');
+      const ref=pilotReference(p.verificationReference,'an internal offline recipient verification reference');rec.attestedAt=date;rec.verificationReference=ref;
+      pilotRecordRecovery(t,{action:'attested',...rec});pilotAudit(s,m,action,t.id,now);
+      return {id:t.id,attested:true};
+    }
+    case 'pilot.intake.renew':{
+      pilotAdmin(m);const t=pilotIntake(s,p.intakeId);pilotRecoverableIntake(s,t,now);
+      const rec=t.recovery,verifier=s.members.find(x=>x.id===rec?.verifierMemberId);
+      if(p.confirmed!==true||!rec?.attestedAt||rec.consumedAt||!verifier||verifier.role==='admin'||!pilotWorker(s,verifier)||verifier.id===t.submittedBy||pilotTime(now)-Date.parse(rec.attestedAt)>PILOT_RECOVERY_TTL||Date.parse(rec.attestedAt)>pilotTime(now))pilotFail(409,'A fresh, independent, authorized in-person recipient attestation and coordinator confirmation are required.');
+      const claimReference=pilotId()+pilotId();
+      t.claimHash=await pilotHash(s.id+'|'+claimReference);
+      t.claimExpiresAt=new Date(pilotTime(now)+7*86400000).toISOString();delete t.claimRevokedAt;
+      rec.consumedAt=date;rec.renewedBy=m.id;
+      pilotInvalidateIntakeReceipt(s,t);
+      pilotRecordRecovery(t,{action:'renewed',...rec});pilotAudit(s,m,action,t.id,now);return {id:t.id,claimReference,claimExpiresAt:t.claimExpiresAt,status:t.status};
+    }
+    case 'pilot.intake.revokeReference':{
+      pilotAdmin(m);const t=pilotIntake(s,p.intakeId);pilotRecoverableIntake(s,t,now);
+      if(!['lost-or-exposed','recipient-request','security-concern','other'].includes(p.reason))pilotFail(400,'Choose a supported reference revocation reason.');
+      if(t.claimRevokedAt)pilotFail(409,'Reference is already revoked.');
+      delete t.claimHash;t.claimRevokedAt=date;delete t.recovery;
+      pilotInvalidateIntakeReceipt(s,t);pilotRecordRecovery(t,{action:'revoked',reason:p.reason,recordedAt:date,actorMemberId:m.id});pilotAudit(s,m,action,t.id,now);
+      return {id:t.id,referenceStatus:'revoked'};
     }
     case 'pilot.intake.cancel':{
       const t=pilotIntake(s,p.intakeId);if(m.role!=='admin'&&t.submittedBy!==m.id)pilotFail(403,'Intake belongs to another worker.');
       if(t.status!=='pending-recipient')pilotFail(409,'Only pending intake may be cancelled.');
-      delete t.claimHash;t.status='cancelled';t.cancelledAt=date;pilotAudit(s,m,action,t.id,now);return {id:t.id,status:t.status};
+      delete t.claimHash;delete t.recovery;t.status='cancelled';t.cancelledAt=date;pilotAudit(s,m,action,t.id,now);return {id:t.id,status:t.status};
     }
     default:pilotFail(400,'Unsupported pilot safeguard action.');
   }
@@ -223,9 +293,13 @@ export function pilotView(s,m,now=Date.now()){
   const d=s.pilot||{},admin=m.role==='admin',workers=d.workers||[];
   const hubs=(d.hubs||[]).filter(h=>admin||h.status==='approved').map(h=>admin?{...h}:{id:h.id,name:h.name,zone:h.zone,placeType:h.placeType,status:h.status});
   const verifications=s.providers.filter(p=>admin||(m.role==='provider'&&m.entityId===p.id)).map(p=>{
-    const v=p.pilotVerification;return {providerId:p.id,providerName:p.name,verification:v?{...v,displayStatus:v.status==='approved'&&!pilotFuture(v.expiresAt,now)?'expired':v.status}:null,history:admin?(p.pilotVerificationHistory||[]):[],stockHistory:p.pilotStockHistory||{},stockQuality:Object.fromEntries(Object.entries(p.pilotStock||{}).map(([category,q])=>[category,{...q,onHand:p.stock?.[category]||0,reservedQuantity:pilotReservedQuantity(s,p,category),pickedUpQuantity:(s.allocations||[]).filter(a=>a.providerId===p.id&&a.category===category&&a.batchId===q.batchId&&['picked-up','delivered'].includes(a.status)).reduce((n,a)=>n+a.qty,0),remainingSafeQuantity:Math.max(0,Math.min(p.stock?.[category]||0,q.safeQuantity)),eligibleQuantity:pilotStockEligible(s,p,category,now),history:p.pilotStockHistory?.[category]||[]}]))};
+    const old=p.pilotVerification,v=admin||!old?.submittedBy||old.submittedBy===m.id?old:null;return {providerId:p.id,providerName:p.name,verification:v?{...v,displayStatus:v.status==='approved'&&!pilotFuture(v.expiresAt,now)?'expired':v.status}:null,history:admin?(p.pilotVerificationHistory||[]):[],stockHistory:p.pilotStockHistory||{},stockQuality:Object.fromEntries(Object.entries(p.pilotStock||{}).map(([category,q])=>[category,{...q,onHand:p.stock?.[category]||0,reservedQuantity:pilotReservedQuantity(s,p,category),pickedUpQuantity:(s.allocations||[]).filter(a=>a.providerId===p.id&&a.category===category&&a.batchId===q.batchId&&['picked-up','delivered'].includes(a.status)).reduce((n,a)=>n+a.qty,0),remainingSafeQuantity:Math.max(0,Math.min(p.stock?.[category]||0,q.safeQuantity)),eligibleQuantity:pilotStockEligible(s,p,category,now),history:p.pilotStockHistory?.[category]||[]}]))};
   });
-  const intakes=(d.intakes||[]).filter(t=>admin||t.submittedBy===m.id).map(({claimHash,...t})=>({...t,status:t.status==='pending-recipient'&&!pilotFuture(t.claimExpiresAt,now)?'expired':t.status}));
+  const intakes=(d.intakes||[]).filter(t=>admin||t.submittedBy===m.id||(pilotWorker(s,m)&&t.recovery?.verifierMemberId===m.id&&!t.recovery?.consumedAt)).map(t=>{
+    const {claimHash,recoveryHistory,recovery,...rest}=t,referenceStatus=pilotReferenceState(t,now);
+    if(!admin&&t.submittedBy!==m.id)return {id:t.id,category:t.category,quantity:t.quantity,hubId:t.hubId,status:t.status,referenceStatus,recovery:{id:recovery.id,verifierMemberId:recovery.verifierMemberId,requestedAt:recovery.requestedAt,attestedAt:recovery.attestedAt}};
+    return {...rest,status:t.status==='pending-recipient'&&referenceStatus==='expired'?'expired':t.status,referenceStatus,...(admin?{recovery,recoveryHistory:recoveryHistory||[]}:{} )};
+  });
   return {enabled:d.enabled===true,hubs,verifications,intakes,workerAuthorized:pilotWorker(s,m), ...(admin?{workers:[...workers]}:{})};
 }
 
@@ -234,7 +308,7 @@ export function pilotView(s,m,now=Date.now()){
 export async function pilotGuestIntake(s,p,now=Date.now()){
  if(!s.pilot?.enabled||typeof p.claimReference!=='string'||!/^[-a-f0-9]{72}$/.test(p.claimReference))pilotFail(404,'Assisted request reference unavailable.');
  const hash=await pilotHash(s.id+'|'+p.claimReference);
- const t=s.pilot?.intakes?.find(i=>i.claimHash===hash&&['pending-recipient','guest-claimed'].includes(i.status)&&pilotFuture(i.claimExpiresAt,now));
+ const t=s.pilot?.intakes?.find(i=>i.claimHash===hash&&!i.claimRevokedAt&&['pending-recipient','guest-claimed'].includes(i.status)&&pilotFuture(i.claimExpiresAt,now));
  if(!t)pilotFail(404,'Assisted request reference unavailable.');
  if(p.action==='activate'&&t.status==='pending-recipient'){
    const h=pilotApprovedHub(s,t.hubId);

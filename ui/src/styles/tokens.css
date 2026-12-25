@@ -1,0 +1,116 @@
+/* MadadMesh v0.9.0 Design Tokens
+ * Editorial civic infrastructure palette:
+ * Warm lime-plaster paper, deep architectural navy ink,
+ * forest teal primary, muted sage secondary, restrained brass/amber.
+ * Strict solid colors — no decorative gradients, neon, or glassmorphism.
+ */
+
+:root {
+  /* Typography */
+  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale */
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.8125rem;    /* 13px */
+  --text-base: 0.9375rem;  /* 15px */
+  --text-md: 1rem;         /* 16px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.375rem;     /* 22px */
+  --text-2xl: 1.75rem;     /* 28px */
+  --text-3xl: 2.25rem;     /* 36px */
+
+  /* Warm Paper & Surface Layers */
+  --bg-paper: #f7f4ed;
+  --bg-cream: #eeeadf;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f0e8;
+  --bg-muted: #e8e4d8;
+
+  /* Architectural Dark Ink (Sidebar, Hero, Footer) */
+  --bg-ink: #0f1f2e;
+  --bg-ink-2: #162a3d;
+  --bg-ink-3: #1e374e;
+  --ink-line: #294359;
+  --ink-on-dark: #f4f2eb;
+  --ink-on-dark-muted: #b8c7d2;
+  --ink-on-dark-subtle: #8fa4b3;
+
+  /* Text Hierarchy on Light Surfaces */
+  --ink: #112230;
+  --ink-secondary: #374c59;
+  --ink-muted: #566974;
+  --ink-disabled: #7d8d96;
+
+  /* Hairline Borders */
+  --line: #dad4c7;
+  --line-strong: #bfb7a5;
+  --line-light: #e8e4da;
+
+  /* Brand Forest Teal */
+  --teal: #0e5e59;
+  --teal-hover: #094844;
+  --teal-active: #073835;
+  --teal-soft: #e4efec;
+  --teal-border: #b3cec8;
+  --teal-on-dark: #8ec9bf;
+
+  /* Natural Sage Green (Verified / Fresh / Completed) */
+  --sage: #246348;
+  --sage-soft: #e7f1eb;
+  --sage-border: #bad3c4;
+
+  /* Controlled Brass / Amber (Highlights / Gaps / Warnings) */
+  --amber: #8f5710;
+  --amber-accent: #c98a32;
+  --amber-soft: #fbf1de;
+  --amber-border: #e3c691;
+  --amber-on-dark: #e4b56a;
+
+  /* Terracotta Rust (Urgent / Overdue / Destructive / Declined) */
+  --rust: #962f26;
+  --rust-hover: #7c241c;
+  --rust-soft: #faedeb;
+  --rust-border: #e6bdb7;
+
+  /* Focus Ring */
+  --focus-ring: #0e5e59;
+  --focus-ring-dark: #e4b56a;
+
+  /* Radius (Crisp architectural geometry) */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Subtle Structural Elevation */
+  --shadow-xs: 0 1px 2px rgba(15, 31, 46, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 31, 46, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 31, 46, 0.12);
+  --shadow-lg: 0 16px 40px rgba(15, 31, 46, 0.18);
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 340ms;
+
+  /* Layout */
+  --sidebar-w: 256px;
+  --sidebar-collapsed-w: 72px;
+  --topbar-h: 64px;
+  --content-max: 1420px;
+}

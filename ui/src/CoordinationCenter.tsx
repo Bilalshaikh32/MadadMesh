@@ -1,24 +1,322 @@
-import {useMemo,useState} from 'react';
-import {ClipboardList,Warehouse,Truck,CheckCircle2,Activity,AlertTriangle} from 'lucide-react';
-import type {Workspace} from './api';
-import './coordination-center.css';
-type Destination='requests'|'allocations'|'missions'|'tracking'|'radar'|'inventory';
-const human=(v:string)=>v.replace(/[.-]/g,' ');
-const when=(v?:string|null)=>v?new Date(v).toLocaleString():'Not recorded';
-export default function CoordinationCenter({w,onNavigate}:{w:Workspace;onNavigate:(view:Destination)=>void}){
- const [filter,setFilter]=useState('active'),[category,setCategory]=useState('all'),[selected,setSelected]=useState('');
- const rows=useMemo(()=>w.requests.filter(r=>(category==='all'||r.category===category)&&(filter==='all'||(filter==='active'?!['delivered','cancelled'].includes(r.status):r.status===filter))),[w.requests,filter,category]);
- const request=rows.find(r=>r.id===selected)||rows[0];const alloc=request?w.allocations.filter(a=>a.requestId===request.id):[];
- const missions=request?w.missions.filter(m=>m.requestId===request.id):[];
- const mission=missions.find(m=>!['cancelled','delivered','partially-delivered'].includes(m.status))||missions.at(-1);
- const tracking=(w as Workspace&{tracking?:{missions?:{id:string;confirmedHandoffs:number;totalHandoffs:number;incident?:{status:string}|null;pickedUpAt?:string|null;deliveredAt?:string|null}[]}}).tracking?.missions?.find(m=>m.id===mission?.id);
- const shortage=request?w.radar?.actions?.find(x=>x.requestId===request.id):undefined;
- const accepted=alloc.filter(a=>['accepted','picked-up','delivered'].includes(a.status)).reduce((n,a)=>n+a.qty,0);
- const rejected=alloc.filter(a=>a.status==='declined');const history=request?w.events.filter(e=>e.reference===request.id||alloc.some(a=>a.id===e.reference)||missions.some(m=>m.id===e.reference)).slice(0,8):[];
- return <section className="cc-center card"><header className="card-head"><div><div className="eyebrow"><Activity size={16}/> COORDINATION CENTER</div><h2>Live allocation flow</h2><p>Operations from an actual request to provider reservations, rider handoff and verified receipt. All figures are workspace records.</p></div><button className="button secondary" onClick={()=>onNavigate('radar')}>Need Radar</button></header><div className="cc-filter"><label className="field">Requests<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active requests</option><option value="all">All records</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></label><label className="field">Essential item<select value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All categories</option>{w.categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label></div>
- {!request?<div className="cc-empty"><ClipboardList size={36}/><strong>No requests in this view.</strong><p>When a real aid request is recorded, its coordination stages appear here.</p><button className="button secondary" onClick={()=>onNavigate('requests')}>Open aid requests</button></div>:<div className="cc-layout"><nav className="cc-list" aria-label="Aid requests">{rows.map(r=><button key={r.id} type="button" aria-pressed={r.id===request.id} className={r.id===request.id?'active':''} onClick={()=>setSelected(r.id)}><strong>{r.quantity} {r.category}</strong><span>{r.zone} · {human(r.status)}</span><small>{r.allocated} allocated / {r.delivered} delivered</small></button>)}</nav><div className="cc-detail"><div className="cc-summary"><div><p className="eyebrow">REQUEST · {request.id.slice(0,8)}</p><h3>{request.quantity} {request.category} · {request.zone}</h3><p>{request.publicHub} · needed by {when(request.neededBy)}</p></div><span className="tag neutral">{human(request.status)}</span></div>
- {shortage?.unmatched? <div className="warning"><AlertTriangle size={18}/> {shortage.unmatched} units still unallocated. No fulfillment has been assumed.</div>:null}
- <div className="cc-flow"><article><span className="cc-icon"><ClipboardList size={24}/></span><h4>Community need</h4><strong>{request.quantity} units</strong><p>{request.zone} · {request.allocated} allocated</p><button className="button secondary" onClick={()=>onNavigate('requests')}>Open request</button></article><article><span className="cc-icon"><Warehouse size={24}/></span><h4>Provider reservations</h4><strong>{accepted} of {request.quantity}</strong><p>Accepted or later; {rejected.length} declined</p>{alloc.length?alloc.map(a=><div className="cc-allocation" key={a.id}><span>{w.providers.find(p=>p.id===a.providerId)?.name||'Allocated provider'} · {a.qty}</span><span className={'tag '+(a.status==='declined'?'bad':'neutral')}>{human(a.status)}</span></div>):<p>No reservations yet.</p>}<button className="button secondary" onClick={()=>onNavigate('allocations')}>Open reservations</button></article><article><span className="cc-icon"><Truck size={24}/></span><h4>Rider handoff</h4><strong>{mission?human(mission.status):'Not assigned'}</strong><p>{mission?w.riders.find(r=>r.id===mission.riderId)?.name||'Assigned rider':'Awaiting dispatch'}</p>{tracking&&<small>{tracking.confirmedHandoffs}/{tracking.totalHandoffs} provider handoffs · {tracking.incident?.status==='open'?'Incident open':'No open incident'}</small>}<button className="button secondary" onClick={()=>onNavigate('tracking')}>Open tracking</button></article><article><span className="cc-icon"><CheckCircle2 size={24}/></span><h4>Recipient confirmation</h4><strong>{request.delivered} delivered</strong><p>{mission?.status==='delivered'?'Receipt verified':request.delivered>0?'Partial receipt verified':'Awaiting verified receipt'}</p>{tracking?.deliveredAt&&<small>{when(tracking.deliveredAt)}</small>}</article></div>
- <div className="cc-history"><h4>Recorded activity</h4>{history.length?history.map(e=><div key={e.id}><strong>{human(e.action)}</strong><span>{e.actorRole} · {when(e.time)}</span></div>):<p>No recorded events for this request.</p>}</div></div></div>}
- </section>
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
+  Truck,
+  Warehouse,
+} from 'lucide-react';
+import type { Workspace } from './api';
+import {
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  SearchField,
+  StatusBadge,
+  formatDate,
+  formatTitle,
+} from './components/ui';
+
+type Destination = 'requests' | 'allocations' | 'missions' | 'tracking' | 'radar' | 'inventory';
+
+export default function CoordinationCenter({
+  w,
+  onNavigate,
+}: {
+  w: Workspace;
+  onNavigate: (view: Destination) => void;
+}) {
+  const [filter, setFilter] = useState('active');
+  const [category, setCategory] = useState('all');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState('');
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return w.requests.filter((r) => {
+      const matchCat = category === 'all' || r.category === category;
+      const matchStatus =
+        filter === 'all' ||
+        (filter === 'active'
+          ? !['delivered', 'cancelled'].includes(r.status)
+          : r.status === filter);
+      const matchQuery =
+        !q ||
+        r.category.toLowerCase().includes(q) ||
+        r.zone.toLowerCase().includes(q) ||
+        r.publicHub.toLowerCase().includes(q) ||
+        r.id.toLowerCase().includes(q);
+      return matchCat && matchStatus && matchQuery;
+    });
+  }, [w.requests, filter, category, query]);
+
+  const request = rows.find((r) => r.id === selected) || rows[0];
+  const alloc = request ? w.allocations.filter((a) => a.requestId === request.id) : [];
+  const missions = request ? w.missions.filter((m) => m.requestId === request.id) : [];
+  const mission =
+    missions.find((m) => !['cancelled', 'delivered', 'partially-delivered'].includes(m.status)) ||
+    missions.at(-1);
+  const tracking = (
+    w as Workspace & {
+      tracking?: {
+        missions?: {
+          id: string;
+          confirmedHandoffs: number;
+          totalHandoffs: number;
+          incident?: { status: string } | null;
+          pickedUpAt?: string | null;
+          deliveredAt?: string | null;
+        }[];
+      };
+    }
+  ).tracking?.missions?.find((m) => m.id === mission?.id);
+  const shortage = request ? w.radar?.actions?.find((x) => x.requestId === request.id) : undefined;
+  const accepted = alloc
+    .filter((a) => ['accepted', 'picked-up', 'delivered'].includes(a.status))
+    .reduce((n, a) => n + a.qty, 0);
+  const rejected = alloc.filter((a) => a.status === 'declined');
+  const history = request
+    ? w.events
+        .filter(
+          (e) =>
+            e.reference === request.id ||
+            alloc.some((a) => a.id === e.reference) ||
+            missions.some((m) => m.id === e.reference),
+        )
+        .slice(0, 8)
+    : [];
+
+  return (
+    <Card
+      kicker="Coordination center"
+      title="Live request lifecycle"
+      icon={<Activity size={19} aria-hidden="true" />}
+      subtitle="Inspect any workspace request end-to-end across demand, provider reservations, rider handoff, and verified receipt."
+      action={
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('radar')}>
+          Open Need Radar
+        </Button>
+      }
+    >
+      <div className="mm-filter-bar">
+        <Field label="Search requests">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Item, zone, hub, or ID…"
+            label="Search requests in coordination center"
+          />
+        </Field>
+        <Field label="Status">
+          <select className="mm-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="active">Active requests</option>
+            <option value="all">All records</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </Field>
+        <Field label="Essential item">
+          <select className="mm-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="all">All categories</option>
+            {w.categories.map((c) => (
+              <option key={c} value={c}>
+                {formatTitle(c)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      {!request ? (
+        <EmptyState
+          icon={<ClipboardList size={28} aria-hidden="true" />}
+          title="No requests in this view"
+          action={
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
+              Open aid requests
+            </Button>
+          }
+        >
+          When a real aid request matches these filters, its full coordination stages appear here.
+        </EmptyState>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(220px, 265px) minmax(0, 1fr)',
+            border: '1px solid var(--line)',
+            borderRadius: 'var(--radius-sm)',
+            overflow: 'hidden',
+          }}
+          className="cc-responsive-grid"
+        >
+          <nav
+            aria-label="Workspace aid requests"
+            style={{
+              background: 'var(--bg-subtle)',
+              borderInlineEnd: '1px solid var(--line)',
+              padding: '0.65rem',
+              display: 'grid',
+              gap: '0.4rem',
+              alignContent: 'start',
+              maxHeight: 520,
+              overflowY: 'auto',
+            }}
+          >
+            {rows.map((r) => {
+              const active = r.id === request.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelected(r.id)}
+                  style={{
+                    display: 'grid',
+                    gap: '0.2rem',
+                    textAlign: 'start',
+                    padding: '0.7rem 0.75rem',
+                    borderRadius: 'var(--radius-xs)',
+                    border: `1px solid ${active ? 'var(--teal)' : 'var(--line)'}`,
+                    background: active ? 'var(--teal-soft)' : 'var(--bg-surface)',
+                    boxShadow: active ? 'inset 3px 0 0 var(--teal)' : 'none',
+                  }}
+                >
+                  <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--ink)' }}>
+                    {r.quantity} {r.category}
+                  </strong>
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-secondary)' }}>
+                    {r.zone} · {formatTitle(r.status)}
+                  </span>
+                  <small className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
+                    {r.allocated} alloc / {r.delivered} deliv
+                  </small>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div style={{ padding: '1.25rem', display: 'grid', gap: '1.15rem', background: 'var(--bg-surface)', minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+              <div>
+                <p className="mm-card-kicker mono" style={{ marginBottom: '0.25rem' }}>
+                  REQUEST · {request.id.slice(0, 8)}
+                </p>
+                <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 500 }}>
+                  {request.quantity} {request.category} · {request.zone}
+                </h3>
+                <p className="mm-field-hint" style={{ marginTop: '0.2rem' }}>
+                  {request.publicHub} · Needed by {formatDate(request.neededBy)}
+                </p>
+              </div>
+              <StatusBadge value={request.status} />
+            </div>
+
+            {shortage?.hubBlocked&&<Banner tone="warn">Handoff hub is closed or unsafe. Resolve before further physical transfers.</Banner>}
+            {shortage?.guestReferenceBlocked&&<Banner tone="warn">Recipient reference needs independent recovery before a new handoff.</Banner>}
+            {!!shortage?.blockedCommitmentQty&&<Banner tone="warn">{shortage.blockedCommitmentQty} reserved unit(s) blocked. Review stock and custody before releasing them.</Banner>}
+            {shortage?.unmatched ? (
+              <Banner tone="warn">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <AlertTriangle size={15} aria-hidden="true" />
+                  {shortage.unmatched} unit(s) still unallocated. No fulfillment is assumed.
+                </span>
+              </Banner>
+            ) : null}
+
+            <div className="mm-timeline">
+              <div className="mm-timeline-step mm-timeline-step--done">
+                <ClipboardList size={17} className="mm-timeline-step-icon" aria-hidden="true" />
+                <div>
+                  <strong>1. Community need</strong>
+                  <small>{request.quantity} units · {request.allocated} allocated</small>
+                  <div style={{ marginTop: '0.45rem' }}>
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
+                      Open request
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className={`mm-timeline-step ${accepted >= request.quantity ? 'mm-timeline-step--done' : ''}`}>
+                <Warehouse size={17} className="mm-timeline-step-icon" aria-hidden="true" />
+                <div style={{ minWidth: 0 }}>
+                  <strong>2. Reservations</strong>
+                  <small>
+                    {accepted} of {request.quantity} accepted ({rejected.length} declined)
+                  </small>
+                  <div style={{ marginTop: '0.45rem', display: 'grid', gap: '0.25rem' }}>
+                    {alloc.map((a) => (
+                      <span key={a.id} className="mm-field-hint" style={{ fontSize: '0.7rem' }}>
+                        {w.providers.find((p) => p.id === a.providerId)?.name || 'Provider'}: {a.qty} ({formatTitle(a.status)})
+                      </span>
+                    ))}
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('allocations')}>
+                      View reservations
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className={`mm-timeline-step ${mission?.status === 'picked-up' || mission?.status === 'delivered' ? 'mm-timeline-step--done' : ''}`}>
+                <Truck size={17} className="mm-timeline-step-icon" aria-hidden="true" />
+                <div>
+                  <strong>3. Rider handoff</strong>
+                  <small>
+                    {mission ? formatTitle(mission.status) : 'Awaiting dispatch'}{mission?.quantity!=null? ` · ${mission.quantity} actual mission units`:''}
+                    {tracking ? ` · ${tracking.confirmedHandoffs}/${tracking.totalHandoffs} attested` : ''}
+                  </small>
+                  <div style={{ marginTop: '0.45rem' }}>
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('tracking')}>
+                      Open tracking
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className={`mm-timeline-step ${request.delivered >= request.quantity ? 'mm-timeline-step--done' : ''}`}>
+                <CheckCircle2 size={17} className="mm-timeline-step-icon" aria-hidden="true" />
+                <div>
+                  <strong>4. Verification</strong>
+                  <small>
+                    {request.delivered} delivered ·{' '}
+                    {mission?.status === 'delivered'
+                      ? 'Receipt verified'
+                      : request.delivered > 0
+                        ? 'Partial receipt'
+                        : 'Pending code'}
+                  </small>
+                  {tracking?.deliveredAt && <small>{formatDate(tracking.deliveredAt)}</small>}
+                </div>
+              </div>
+            </div>
+
+            <div className="mm-item-divider">
+              <p className="mm-card-kicker" style={{ marginBottom: '0.5rem' }}>
+                Scoped activity trail
+              </p>
+              {history.length ? (
+                <div>
+                  {history.map((e) => (
+                    <div className="mm-record" key={e.id} style={{ paddingBlock: '0.5rem' }}>
+                      <strong style={{ fontSize: 'var(--text-sm)' }}>{formatTitle(e.action)}</strong>
+                      <span className="mm-field-hint">
+                        {formatTitle(e.actorRole)} · {formatDate(e.time)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mm-field-hint">No recorded events for this request yet.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      <style>{`@media (max-width: 820px) { .cc-responsive-grid { grid-template-columns: 1fr !important; } }`}</style>
+    </Card>
+  );
 }
