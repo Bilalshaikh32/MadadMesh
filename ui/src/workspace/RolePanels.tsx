@@ -1,0 +1,1601 @@
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Activity,
+  AlertCircle,
+  ArrowDownToLine,
+  ArrowRight,
+  Box,
+  ClipboardCheck,
+  HeartHandshake,
+  KeyRound,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  Truck,
+  Users,
+  Warehouse,
+} from 'lucide-react';
+import * as net from '../api';
+import {
+  Banner,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  Form,
+  Input,
+  Pagination,
+  ProgressBar,
+  SearchField,
+  Select,
+  StatTile,
+  StatusBadge,
+  Textarea,
+  formatDate,
+  formatMoney,
+  formatTitle,
+} from '../components/ui';
+
+const ImpactChart = lazy(() => import('../ImpactChart'));
+const CoordinationCenter = lazy(() => import('../CoordinationCenter'));
+
+export type Act = (name: string, payload: Record<string, unknown>) => Promise<boolean>;
+export type View =
+  | 'overview'
+  | 'radar'
+  | 'participants'
+  | 'inventory'
+  | 'requests'
+  | 'allocations'
+  | 'missions'
+  | 'sponsorship'
+  | 'activity'
+  | 'donations'
+  | 'tracking'
+  | 'pilot';
+
+const str = (fd: FormData, key: string) => String(fd.get(key) || '').trim();
+const num = (fd: FormData, key: string) => Number(fd.get(key));
+const opts = (arr: string[]) => arr.map((id) => ({ id, label: formatTitle(id) }));
+
+/* Distinct Role-Specific Overviews */
+export function RoleOverview({
+  w,
+  nav,
+  onNavigate,
+}: {
+  w: net.Workspace;
+  nav: View[];
+  onNavigate: (v: View) => void;
+}) {
+  const role = w.member.role;
+  const openReqs = w.requests.filter((r) => r.status === 'open');
+  const pendingAllocs = w.allocations.filter((a) => a.status === 'reserved');
+  const activeMissions = w.missions.filter((m) => !['delivered', 'cancelled', 'partially-delivered'].includes(m.status));
+  const staleCount = w.radar?.summary.unconfirmedListings ?? 0;
+  const overdueCount = w.radar?.summary.overdueRequests ?? 0;
+
+  if (role === 'citizen') {
+    return (
+      <div className="mm-stack">
+        <div className="mm-role-banner">
+          <div>
+            <div className="mm-role-banner-kicker">
+              <HeartHandshake size={14} aria-hidden="true" />
+              <span>Personal Aid Workspace</span>
+            </div>
+            <h2>Need essential supplies?</h2>
+            <p>
+              Submit a request for an approved public handoff point, follow allocation progress, and verify
+              receipt privately with your one-time code.
+            </p>
+          </div>
+          <Button variant="light" size="lg" onClick={() => onNavigate('requests')}>
+            Request essential aid
+            <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="mm-stat-strip mm-stat-strip--3">
+          <StatTile
+            label="My active requests"
+            value={openReqs.length}
+            icon={<HeartHandshake size={15} />}
+            note="Open in this workspace"
+          />
+          <StatTile
+            label="Reserved supplies"
+            value={pendingAllocs.length}
+            icon={<Box size={15} />}
+            note="Awaiting provider confirmation"
+          />
+          <StatTile
+            label="Active deliveries"
+            value={activeMissions.length}
+            icon={<Truck size={15} />}
+            note="Assigned missions in progress"
+          />
+        </div>
+
+        <Card
+          title="My recent requests"
+          subtitle="Only your own authorized requests are visible here. Never share your receipt code before physical handoff."
+          action={
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
+              Open requests
+            </Button>
+          }
+        >
+          {w.requests.length === 0 ? (
+            <EmptyState
+              icon={<HeartHandshake size={26} aria-hidden="true" />}
+              title="No aid requests yet"
+              action={
+                <Button size="sm" onClick={() => onNavigate('requests')}>
+                  Create your first request
+                </Button>
+              }
+            >
+              Use public community handoff points only—never home addresses or ID numbers.
+            </EmptyState>
+          ) : (
+            w.requests.slice(0, 4).map((r) => (
+              <div className="mm-item-panel" key={r.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <strong>
+                    {r.quantity} {r.category} · {r.zone}
+                  </strong>
+                  <StatusBadge value={r.status} />
+                </div>
+                <p className="mm-field-hint" style={{ margin: 0 }}>
+                  {r.publicHub} · Needed by {formatDate(r.neededBy)}
+                </p>
+                <ProgressBar value={r.allocated} max={r.quantity} label={`${r.allocated} of ${r.quantity} allocated`} />
+                <span className="mm-field-hint mono">
+                  {r.allocated}/{r.quantity} allocated · {r.delivered} delivered
+                </span>
+              </div>
+            ))
+          )}
+        </Card>
+      </div>
+    );
+  }
+
+  if (role === 'rider') {
+    return (
+      <div className="mm-stack">
+        <div className="mm-role-banner">
+          <div>
+            <div className="mm-role-banner-kicker">
+              <Truck size={14} aria-hidden="true" />
+              <span>Delivery Mission Workspace</span>
+            </div>
+            <h2>
+              {activeMissions.length
+                ? `${activeMissions.length} active mission${activeMissions.length === 1 ? '' : 's'} assigned`
+                : 'No active missions right now'}
+            </h2>
+            <p>
+              Accept missions, confirm provider handoffs before pickup, optionally share GPS while active, and
+              enter the recipient’s 6-digit code after delivery.
+            </p>
+          </div>
+          <Button variant="light" size="lg" onClick={() => onNavigate('missions')}>
+            Open missions
+            <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="mm-stat-strip mm-stat-strip--3">
+          <StatTile label="Assigned active" value={activeMissions.length} icon={<Truck size={15} />} />
+          <StatTile
+            label="Awaiting acceptance"
+            value={w.missions.filter((m) => m.status === 'offered').length}
+            icon={<ClipboardCheck size={15} />}
+          />
+          <StatTile
+            label="Ready for receipt code"
+            value={w.missions.filter((m) => m.status === 'picked-up').length}
+            icon={<KeyRound size={15} />}
+          />
+        </div>
+
+        <Card
+          title="Quick mobile checklist"
+          subtitle="GPS sharing is optional and requires your explicit consent inside Delivery tracking."
+        >
+          <div className="mm-quick-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <button type="button" className="mm-quick-tile" onClick={() => onNavigate('missions')}>
+              <span className="mm-quick-tile-left">
+                <Truck size={18} />
+                <span>Missions & pickup</span>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+            <button type="button" className="mm-quick-tile" onClick={() => onNavigate('tracking')}>
+              <span className="mm-quick-tile-left">
+                <MapPin size={18} />
+                <span>GPS & incidents</span>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (role === 'provider') {
+    const freshnessAlerts = w.providers.flatMap((p) =>
+      w.categories
+        .map((c) => ({ provider: p.name, category: c, status: p.stockFreshness?.[c]?.status || 'unreported' }))
+        .filter((x) => x.status !== 'fresh' && x.status !== 'unreported'),
+    );
+    return (
+      <div className="mm-stack">
+        <div className="mm-role-banner">
+          <div>
+            <div className="mm-role-banner-kicker">
+              <Warehouse size={14} aria-hidden="true" />
+              <span>Inventory & Reservation Workspace</span>
+            </div>
+            <h2>Keep stock fresh. Confirm reservations promptly.</h2>
+            <p>
+              Counts older than 24 hours are excluded from new matching. Physically recount stock before
+              updating and confirm handoffs when riders collect.
+            </p>
+          </div>
+          <Button variant="light" size="lg" onClick={() => onNavigate('inventory')}>
+            Update inventory
+            <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="mm-stat-strip mm-stat-strip--3">
+          <StatTile
+            label="Pending reservations"
+            value={pendingAllocs.length}
+            icon={<Box size={15} />}
+            alert={pendingAllocs.length > 0}
+            note="Waiting for accept/decline"
+          />
+          <StatTile
+            label="Stock needing recount"
+            value={freshnessAlerts.length}
+            icon={<AlertCircle size={15} />}
+            alert={freshnessAlerts.length > 0}
+            note="Stale or unknown timestamp"
+          />
+          <StatTile
+            label="Active missions"
+            value={activeMissions.length}
+            icon={<Truck size={15} />}
+            note="Check handoff attestations"
+          />
+        </div>
+
+        {pendingAllocs.length > 0 && (
+          <Banner tone="warn" title={`${pendingAllocs.length} reservation(s) need your decision`}>
+            Review and accept or decline reserved stock so coordinators can dispatch riders or trigger
+            fallback matching.
+          </Banner>
+        )}
+
+        <div className="mm-quick-grid">
+          {nav
+            .filter((v) => v !== 'overview')
+            .slice(0, 4)
+            .map((v) => (
+              <button key={v} type="button" className="mm-quick-tile" onClick={() => onNavigate(v)}>
+                <span className="mm-quick-tile-left">
+                  <Warehouse size={17} aria-hidden="true" />
+                  <span>{formatTitle(v)}</span>
+                </span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (role === 'sponsor') {
+    const openOptions = w.sponsorshipOptions.filter((m) => m.deliveryFeePkr > m.pledgedPkr);
+    return (
+      <div className="mm-stack">
+        <div className="mm-role-banner">
+          <div>
+            <div className="mm-role-banner-kicker">
+              <HeartHandshake size={14} aria-hidden="true" />
+              <span>Transparent Contribution Workspace</span>
+            </div>
+            <h2>Support delivery quotes with full transparency.</h2>
+            <p>
+              Pledges record voluntary commitments only—no payment gateway is connected, and unpaid pledges are
+              never counted as processed money or earnings.
+            </p>
+          </div>
+          <Button variant="light" size="lg" onClick={() => onNavigate('sponsorship')}>
+            View open quotes ({openOptions.length})
+            <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+
+        <ImpactMetricsCard w={w} />
+      </div>
+    );
+  }
+
+  if (role === 'observer') {
+    return (
+      <div className="mm-stack">
+        <div className="mm-role-banner">
+          <div>
+            <div className="mm-role-banner-kicker">
+              <Activity size={14} aria-hidden="true" />
+              <span>Read-only Transparency Workspace</span>
+            </div>
+            <h2>Independent aggregate oversight.</h2>
+            <p>
+              Monitor demand, stock freshness, neighborhood gaps, and recorded outcomes. Zero personal
+              beneficiary records, contact details, or precise rider locations are exposed.
+            </p>
+          </div>
+          <a className="mm-btn mm-btn--light mm-btn--lg" href={`${net.base}/${w.id}/report`}>
+            <ArrowDownToLine size={17} aria-hidden="true" />
+            Export CSV
+          </a>
+        </div>
+
+        <ImpactMetricsCard w={w} />
+
+        <Banner tone="info" title="Observer access scope">
+          Observer accounts cannot modify stock, approve participants, assign riders, or verify deliveries.
+        </Banner>
+      </div>
+    );
+  }
+
+  /* Administrator — Coordination Command Center */
+  return (
+    <div className="mm-stack">
+      <div className="mm-role-banner">
+        <div>
+          <div className="mm-role-banner-kicker">
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>Coordinator Command Center</span>
+          </div>
+          <h2>Monitor needs, stock freshness, and live missions.</h2>
+          <p>
+            Every record shown comes from the authenticated workspace. Human coordinators approve access,
+            verify evidence, dispatch riders, and reconcile exceptions.
+          </p>
+        </div>
+        <div className="mm-actions">
+          <Button variant="light" onClick={() => onNavigate('radar')}>
+            Need Radar
+          </Button>
+          <Button variant="ghost-dark" onClick={() => onNavigate('participants')}>
+            Participants
+          </Button>
+        </div>
+      </div>
+
+      {(overdueCount > 0 || staleCount > 0) && (
+        <Banner tone="warn" title="Operational attention needed">
+          {overdueCount > 0 ? `${overdueCount} overdue request(s). ` : ''}
+          {staleCount > 0 ? `${staleCount} stock listing(s) need fresh 24-hour reconfirmation.` : ''}
+        </Banner>
+      )}
+
+      <div className="mm-quick-grid">
+        {[
+          { view: 'radar' as View, label: 'Need Radar', Icon: Activity },
+          { view: 'requests' as View, label: `Aid requests (${openReqs.length})`, Icon: HeartHandshake },
+          { view: 'allocations' as View, label: `Reservations (${pendingAllocs.length})`, Icon: Box },
+          { view: 'missions' as View, label: `Missions (${activeMissions.length})`, Icon: Truck },
+        ].map(({ view, label, Icon }) => (
+          <button key={view} type="button" className="mm-quick-tile" onClick={() => onNavigate(view)}>
+            <span className="mm-quick-tile-left">
+              <Icon size={17} aria-hidden="true" />
+              <span>{label}</span>
+            </span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+
+      <Suspense
+        fallback={
+          <Card title="Live request lifecycle">
+            <p className="mm-field-hint">Loading coordination center…</p>
+          </Card>
+        }
+      >
+        <CoordinationCenter w={w} onNavigate={(v) => onNavigate(v)} />
+      </Suspense>
+
+      <ImpactMetricsCard w={w} />
+    </div>
+  );
+}
+
+export function ImpactMetricsCard({ w }: { w: net.Workspace }) {
+  const impact = w.impact;
+  if (!impact) {
+    return (
+      <Card title="Your workspace" subtitle="Only records authorized for your role are shown.">
+        <div className="mm-stat-strip mm-stat-strip--3">
+          <StatTile label="Visible requests" value={w.requests.length} icon={<HeartHandshake size={15} />} />
+          <StatTile
+            label="Reserved allocations"
+            value={w.allocations.filter((a) => a.status === 'reserved').length}
+            icon={<Box size={15} />}
+          />
+          <StatTile label="Visible missions" value={w.missions.length} icon={<Truck size={15} />} />
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="mm-stack">
+      <div className="mm-stat-strip">
+        <StatTile
+          label="Recorded requests"
+          value={impact.requests}
+          icon={<HeartHandshake size={15} />}
+          note="Submitted in workspace"
+        />
+        <StatTile
+          label="Verified deliveries"
+          value={impact.verifiedDeliveries}
+          icon={<ClipboardCheck size={15} />}
+          note="Confirmed by recipient OTP"
+        />
+        <StatTile
+          label="Delivery quotes"
+          value={formatMoney(impact.deliveryFeesQuotedPkr)}
+          icon={<Truck size={15} />}
+          note="Agreed quotes, not earnings"
+        />
+        <StatTile
+          label="Sponsor pledges"
+          value={formatMoney(impact.sponsorshipPledgedPkr)}
+          icon={<ShieldCheck size={15} />}
+          note="Unpaid commitments, not payments"
+        />
+      </div>
+
+      {!!impact.partialReceipts && (
+        <Banner tone="info">
+          {impact.partialReceipts} partial receipt(s) recorded separately from completed missions.
+        </Banner>
+      )}
+
+      <Card
+        title="Fulfillment by essential item"
+        subtitle="Category-specific units from live workspace records. Unlike units are never summed."
+        action={
+          <a className="mm-btn mm-btn--secondary mm-btn--sm" href={`${net.base}/${w.id}/report`}>
+            <ArrowDownToLine size={14} aria-hidden="true" />
+            Export CSV
+          </a>
+        }
+      >
+        <Suspense fallback={<div className="mm-field-hint">Loading chart…</div>}>
+          <ImpactChart categories={impact.categories} />
+        </Suspense>
+
+        <div className="mm-table-wrap">
+          <table className="mm-table">
+            <thead>
+              <tr>
+                <th>Essential item</th>
+                <th className="mm-num">Requested</th>
+                <th className="mm-num">Allocated</th>
+                <th className="mm-num">Delivered</th>
+                <th className="mm-num">Reported available</th>
+              </tr>
+            </thead>
+            <tbody>
+              {impact.categories.map((x) => (
+                <tr key={x.category}>
+                  <th scope="row">{formatTitle(x.category)}</th>
+                  <td className="mm-num mono">{x.requested}</td>
+                  <td className="mm-num mono">{x.allocated}</td>
+                  <td className="mm-num mono">{x.delivered}</td>
+                  <td className="mm-num mono">{x.available}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* Participants & Membership (Admin) */
+export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const [role, setRole] = useState<net.Role>('citizen');
+  const entities = role === 'provider' ? w.providers : role === 'rider' ? w.riders : [];
+
+  return (
+    <div className="mm-split">
+      <Card
+        title="Register providers"
+        subtitle="Coordinator-created providers are pre-approved. Send a private invitation so they can join."
+      >
+        <Form
+          busy={busy}
+          button="Register provider"
+          submit={(f) => act('provider.create', { name: str(f, 'name'), zone: str(f, 'zone') })}
+        >
+          <Field label="Organization name">
+            <Input name="name" maxLength={80} required />
+          </Field>
+          <Field label="Neighborhood">
+            <Select name="zone" options={opts(w.zones)} />
+          </Field>
+        </Form>
+
+        <div className="mm-item-divider">
+          {w.providers.length === 0 ? (
+            <EmptyState>No registered providers yet.</EmptyState>
+          ) : (
+            w.providers.map((p) => (
+              <article className="mm-record" key={p.id}>
+                <div className="mm-record-main">
+                  <strong>{p.name}</strong>
+                  <p className="mm-record-meta">{p.zone}</p>
+                </div>
+                <div className="mm-actions">
+                  <StatusBadge value={p.approved ? 'approved' : 'pending approval'} />
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={() => void act('provider.approve', { providerId: p.id, approved: !p.approved })}
+                  >
+                    {p.approved ? 'Remove approval' : 'Approve'}
+                  </Button>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </Card>
+
+      <Card
+        title="Register riders"
+        subtitle="Register delivery riders before issuing private role invitations."
+      >
+        <Form
+          busy={busy}
+          button="Register rider"
+          submit={(f) => act('rider.create', { name: str(f, 'name'), zone: str(f, 'zone') })}
+        >
+          <Field label="Rider display name">
+            <Input name="name" maxLength={80} required />
+          </Field>
+          <Field label="Neighborhood">
+            <Select name="zone" options={opts(w.zones)} />
+          </Field>
+        </Form>
+
+        <div className="mm-item-divider">
+          {w.riders.length === 0 ? (
+            <EmptyState>No registered riders yet.</EmptyState>
+          ) : (
+            w.riders.map((r) => (
+              <article className="mm-record" key={r.id}>
+                <div className="mm-record-main">
+                  <strong>{r.name}</strong>
+                  <p className="mm-record-meta">{r.zone}</p>
+                </div>
+                <StatusBadge value={r.active ? 'active' : 'inactive'} />
+              </article>
+            ))
+          )}
+        </div>
+      </Card>
+
+      <Card
+        title="Invite a participant"
+        subtitle="One-time invitation grants a single role. Share privately with the intended participant."
+      >
+        <Form
+          busy={busy}
+          button="Create invitation"
+          submit={(f) => act('member.invite', { role, entityId: str(f, 'entityId') || null })}
+        >
+          <Field label="Participant role">
+            <select className="mm-select" value={role} onChange={(e) => setRole(e.target.value as net.Role)}>
+              {['citizen', 'provider', 'rider', 'sponsor', 'observer'].map((r) => (
+                <option key={r} value={r}>
+                  {formatTitle(r)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {(role === 'provider' || role === 'rider') && (
+            <Field label="Assigned participant">
+              <Select key={role} name="entityId" options={entities.map((x) => ({ id: x.id, label: x.name }))} />
+            </Field>
+          )}
+        </Form>
+      </Card>
+
+      <Card
+        title="Workspace membership"
+        subtitle="Membership and permissions are enforced strictly by the server."
+      >
+        {w.members.map((m) => (
+          <article className="mm-record" key={m.id}>
+            <div className="mm-record-main">
+              <strong>{formatTitle(m.role)}</strong>
+              <p className="mm-record-meta">
+                {w.providers.find((p) => p.id === m.entityId)?.name ||
+                  w.riders.find((r) => r.id === m.entityId)?.name ||
+                  'Workspace member'}
+              </p>
+            </div>
+            {m.role !== 'admin' && (
+              <ConfirmDialog
+                size="sm"
+                label="Revoke"
+                body="This participant will lose access to the workspace."
+                busy={busy}
+                onConfirm={() => void act('member.revoke', { memberId: m.id })}
+              />
+            )}
+          </article>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+/* Inventory Panel (Provider & Admin) */
+export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  return (
+    <div className="mm-split mm-split--weighted">
+      <Card
+        title="Confirm actual stock"
+        subtitle="Counts older than 24 hours, or without a confirmation timestamp, are excluded from new matching. Existing reservations stay protected."
+      >
+        {!w.providers.length ? (
+          <EmptyState>Register a provider before entering stock.</EmptyState>
+        ) : (
+          <Form
+            busy={busy}
+            button="Save confirmed stock"
+            submit={(f) =>
+              act('stock.set', {
+                providerId: str(f, 'providerId'),
+                category: str(f, 'category'),
+                quantity: num(f, 'quantity'),
+                ...(w.pilot?.enabled && {
+                  quality: {
+                    physicallyConfirmed: f.get('physicallyConfirmed') === 'on',
+                    safeQuantity: num(f, 'safeQuantity'),
+                    condition: str(f, 'condition'),
+                    expiryAt: str(f, 'expiryAt') ? new Date(str(f, 'expiryAt')).toISOString() : null,
+                    reference: str(f, 'qualityReference'),
+                    batchId: str(f, 'batchId'),
+                    sourceReference: str(f, 'sourceReference'),
+                  },
+                }),
+              })
+            }
+          >
+            <Field label="Provider">
+              <Select name="providerId" options={w.providers.map((p) => ({ id: p.id, label: p.name }))} />
+            </Field>
+            <Field label="Essential item">
+              <Select name="category" options={opts(w.categories)} />
+            </Field>
+            <Field label="Total on-hand quantity">
+              <Input name="quantity" type="number" min={0} max={100000} required />
+            </Field>
+            {w.pilot?.enabled && (
+              <>
+                <Field label="Physically safe units (undamaged & unexpired)">
+                  <Input name="safeQuantity" type="number" min={0} max={100000} required />
+                </Field>
+                <Field label="Packaging condition">
+                  <Select name="condition" options={opts(['intact', 'damaged', 'unknown'])} />
+                </Field>
+                <Field label="Earliest expiry (required for consumables)">
+                  <Input name="expiryAt" type="datetime-local" />
+                </Field>
+                <Field label="Batch / lot ID">
+                  <Input name="batchId" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
+                </Field>
+                <Field label="Stock source reference">
+                  <Input name="sourceReference" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
+                </Field>
+                <Field label="Internal count reference (no personal data)">
+                  <Input name="qualityReference" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
+                </Field>
+                <label className="mm-check-row">
+                  <input type="checkbox" name="physicallyConfirmed" required />
+                  <span>Confirm actual count, condition, and expiry</span>
+                </label>
+              </>
+            )}
+          </Form>
+        )}
+      </Card>
+
+      <Card
+        title="Provider availability & freshness"
+        subtitle="Distinguishes fresh (<24h), stale (>24h), unknown (no timestamp), and unreported counts. Not independently audited."
+      >
+        {!w.providers.length ? (
+          <EmptyState>No provider inventory recorded yet.</EmptyState>
+        ) : (
+          <div className="mm-stack">
+            {w.providers.map((p) => (
+              <div className="mm-item-panel" key={p.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong>{p.name}</strong>
+                    <p className="mm-record-meta" style={{ marginTop: '0.1rem' }}>
+                      {p.zone}
+                    </p>
+                  </div>
+                  <StatusBadge value={p.approved ? 'approved' : 'pending approval'} />
+                </div>
+
+                <div className="mm-table-wrap">
+                  <table className="mm-table">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th className="mm-num">On hand</th>
+                        <th className="mm-num">Free</th>
+                        <th>Freshness</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {w.categories.map((c) => {
+                        const f = p.stockFreshness?.[c];
+                        return (
+                          <tr key={c}>
+                            <th scope="row">{formatTitle(c)}</th>
+                            <td className="mm-num mono">{p.stock?.[c] || 0}</td>
+                            <td className="mm-num mono">{p.available?.[c] || 0}</td>
+                            <td>
+                              <StatusBadge value={f?.status || 'unknown'} />
+                              {f?.lastConfirmedAt && (
+                                <span className="mm-field-hint" style={{ display: 'block', marginTop: 3 }}>
+                                  {formatDate(f.lastConfirmedAt)}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* Request Form & List (Citizen & Admin) */
+function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const [natural, setNatural] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [extraction, setExtraction] = useState<net.Intake | null>(null);
+  const [category, setCategory] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [zone, setZone] = useState('');
+  const [description, setDescription] = useState('');
+
+  async function parse() {
+    if (!natural.trim()) return;
+    setParsing(true);
+    try {
+      const output = await net.intake(natural);
+      setExtraction(output);
+      const item = output.category?.toLowerCase();
+      if (item && w.categories.includes(item)) setCategory(item);
+      if (output.quantity != null) setQuantity(String(output.quantity));
+      if (output.zone && w.zones.includes(output.zone)) setZone(output.zone);
+      if (output.description) setDescription(output.description.slice(0, 200));
+      toast.success('Review every extracted field before submitting.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Intake extraction unavailable.');
+    } finally {
+      setParsing(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Request essential aid"
+      subtitle="Use public meeting points only. Do not enter phone numbers, ID documents, or home addresses."
+    >
+      <div className="mm-intake">
+        <p className="mm-card-kicker" style={{ margin: 0 }}>
+          <Sparkles size={13} aria-hidden="true" />
+          Smart intake helper
+        </p>
+        <p>Describe the need in Urdu, Roman Urdu, or English. Always verify extracted fields.</p>
+        <Textarea
+          aria-label="Describe aid request"
+          placeholder="e.g. Lyari mein 30 ration packs chahiye"
+          value={natural}
+          onChange={(e) => setNatural(e.target.value)}
+          maxLength={400}
+        />
+        <div>
+          <Button size="sm" variant="secondary" disabled={parsing || !natural.trim()} onClick={() => void parse()}>
+            {parsing ? 'Extracting…' : 'Extract details'}
+          </Button>
+        </div>
+        {extraction && (
+          <p className="mm-field-hint" style={{ margin: 0 }}>
+            Source: {extraction.source === 'gemini' ? 'Gemini' : 'Local rules'}.
+            {extraction.deadline ? ` Suggested deadline: ${extraction.deadline}. Select manually.` : ''}
+          </p>
+        )}
+      </div>
+
+      <Form
+        busy={busy}
+        button="Create aid request"
+        submit={async (f) => {
+          const neededBy = str(f, 'neededBy');
+          const ok = await act('request.create', {
+            category,
+            quantity: Number(quantity),
+            ...(w.pilot?.enabled ? { hubId: str(f, 'hubId') } : { zone, publicHub: str(f, 'publicHub') }),
+            description,
+            ...(neededBy ? { neededBy: new Date(neededBy).toISOString() } : {}),
+          });
+          if (ok) {
+            setCategory('');
+            setQuantity('');
+            setZone('');
+            setDescription('');
+            setNatural('');
+            setExtraction(null);
+          }
+          return ok;
+        }}
+      >
+        <Field label="Essential item">
+          <select
+            name="category"
+            className="mm-select"
+            required
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">Select…</option>
+            {opts(w.categories).map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Units needed">
+          <Input
+            name="quantity"
+            type="number"
+            required
+            min={1}
+            max={1000}
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </Field>
+        {w.pilot?.enabled ? (
+          <Field
+            label="Approved public handoff hub"
+            hint={
+              !w.pilot.hubs.some((h) => h.status === 'approved')
+                ? 'Ask your coordinator to approve a public hub first.'
+                : undefined
+            }
+          >
+            <Select
+              name="hubId"
+              options={w.pilot.hubs
+                .filter((h) => h.status === 'approved')
+                .map((h) => ({ id: h.id, label: `${h.name} · ${h.zone}` }))}
+            />
+          </Field>
+        ) : (
+          <>
+            <Field label="Neighborhood">
+              <select
+                name="zone"
+                className="mm-select"
+                required
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+              >
+                <option value="">Select…</option>
+                {opts(w.zones).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Public handoff point (legacy)">
+              <Input name="publicHub" maxLength={100} required placeholder="Community hall or distribution point" />
+            </Field>
+          </>
+        )}
+        <Field label="Needed by (optional)">
+          <Input name="neededBy" type="datetime-local" />
+        </Field>
+        <Field label="Description (optional)">
+          <Textarea
+            name="description"
+            maxLength={200}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+      </Form>
+    </Card>
+  );
+}
+
+export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const creator = ['admin', 'citizen'].includes(w.member.role);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const pageSize = 8;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return w.requests.filter((r) => {
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        r.category.toLowerCase().includes(q) ||
+        r.zone.toLowerCase().includes(q) ||
+        r.publicHub.toLowerCase().includes(q) ||
+        (r.description || '').toLowerCase().includes(q)
+      );
+    });
+  }, [w.requests, query, statusFilter]);
+
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  return (
+    <div className={creator ? 'mm-split mm-split--weighted' : 'mm-stack'}>
+      {creator && <RequestForm w={w} act={act} busy={busy} />}
+      <Card
+        title="Aid requests"
+        subtitle="Matching uses fresh, approved stock only. Deadlines are coordination cues, not medical triage."
+      >
+        {w.requests.length > 0 && (
+          <div className="mm-filter-bar">
+            <Field label="Search">
+              <SearchField
+                value={query}
+                onChange={(v) => {
+                  setQuery(v);
+                  setPage(1);
+                }}
+                placeholder="Category, zone, or hub…"
+              />
+            </Field>
+            <Field label="Status">
+              <select
+                className="mm-select"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All</option>
+                <option value="open">Open</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </Field>
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <EmptyState>No authorized aid requests match this view.</EmptyState>
+        ) : (
+          <>
+            <div className="mm-stack">
+              {paged.map((r) => {
+                const open = r.status === 'open';
+                const canMatch = open && (w.member.role === 'admin' || r.mine);
+                const accepted = w.allocations
+                  .filter((a) => a.requestId === r.id && a.status === 'accepted')
+                  .reduce((sum, a) => sum + a.qty, 0);
+                const urgent = r.deadlineStatus === 'overdue';
+                const soon = r.deadlineStatus === 'due-soon';
+                return (
+                  <article
+                    className={`mm-item-panel ${urgent ? 'mm-item-panel--urgent' : soon ? 'mm-item-panel--warn' : ''}`}
+                    key={r.id}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <div>
+                        <strong>
+                          {r.quantity} {r.category}
+                        </strong>
+                        <p className="mm-record-meta" style={{ marginTop: '0.15rem' }}>
+                          <MapPin size={14} aria-hidden="true" />
+                          {r.zone} · {r.publicHub}
+                        </p>
+                      </div>
+                      <div className="mm-actions">
+                        <StatusBadge value={r.status} />
+                        {r.deadlineStatus && ['overdue', 'due-soon'].includes(r.deadlineStatus) && (
+                          <StatusBadge value={r.deadlineStatus} />
+                        )}
+                      </div>
+                    </div>
+
+                    {r.description && (
+                      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
+                        {r.description}
+                      </p>
+                    )}
+
+                    <ProgressBar value={r.allocated} max={r.quantity} />
+                    <p className="mm-field-hint mono" style={{ margin: 0 }}>
+                      {r.allocated}/{r.quantity} allocated · {r.delivered} delivered · Needed:{' '}
+                      {formatDate(r.neededBy)}
+                    </p>
+
+                    {canMatch && (
+                      <div className="mm-actions">
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void act('request.match', { requestId: r.id })}
+                        >
+                          Match available supply
+                        </Button>
+                        <ConfirmDialog
+                          size="sm"
+                          label="Cancel request"
+                          body="Release undispatched reservations and cancel this request?"
+                          busy={busy}
+                          onConfirm={() => void act('request.cancel', { requestId: r.id })}
+                        />
+                      </div>
+                    )}
+
+                    {canMatch && (
+                      <div className="mm-item-divider">
+                        <Form
+                          busy={busy}
+                          variant="secondary"
+                          button="Update deadline"
+                          submit={(f) =>
+                            act('request.reschedule', {
+                              requestId: r.id,
+                              neededBy: new Date(str(f, 'newDeadline')).toISOString(),
+                            })
+                          }
+                        >
+                          <Field label="New future deadline">
+                            <Input name="newDeadline" type="datetime-local" required />
+                          </Field>
+                        </Form>
+                      </div>
+                    )}
+
+                    {w.member.role === 'admin' && open && accepted === r.quantity - r.delivered && w.riders.length > 0 && (
+                      <div className="mm-item-divider">
+                        <Form
+                          busy={busy}
+                          button="Dispatch rider"
+                          submit={(f) =>
+                            act('mission.dispatch', {
+                              requestId: r.id,
+                              riderId: str(f, 'riderId'),
+                              deliveryFeePkr: num(f, 'deliveryFeePkr'),
+                            })
+                          }
+                        >
+                          <div className="mm-form-grid">
+                            <Field label="Assigned rider">
+                              <Select name="riderId" options={w.riders.map((x) => ({ id: x.id, label: x.name }))} />
+                            </Field>
+                            <Field label="Agreed delivery quote (PKR; not payment)">
+                              <Input name="deliveryFeePkr" type="number" min={0} max={100000} defaultValue={0} />
+                            </Field>
+                          </div>
+                        </Form>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+            <Pagination page={page} pageSize={pageSize} total={filtered.length} onPage={setPage} />
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* Allocations / Reservations */
+export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  return (
+    <Card
+      title="Stock reservations"
+      subtitle="Declining releases reserved stock and triggers deterministic fallback matching across eligible providers."
+    >
+      {w.allocations.length === 0 ? (
+        <EmptyState>No stock reservations yet.</EmptyState>
+      ) : (
+        w.allocations.map((a) => (
+          <article className="mm-record" key={a.id}>
+            <div className="mm-record-main">
+              <strong>
+                {a.qty} {a.category}
+              </strong>
+              <p className="mm-record-meta">
+                {w.providers.find((p) => p.id === a.providerId)?.name || 'Assigned provider'} ·{' '}
+                {w.requests.find((r) => r.id === a.requestId)?.zone || 'Allocated request'}
+              </p>
+            </div>
+            <div className="mm-actions">
+              <StatusBadge value={a.status} />
+              {['admin', 'provider'].includes(w.member.role) && a.status === 'reserved' && (
+                <>
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void act('allocation.decide', { allocationId: a.id, accept: true })}
+                  >
+                    Accept
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => void act('allocation.decide', { allocationId: a.id, accept: false })}
+                  >
+                    Decline
+                  </Button>
+                </>
+              )}
+            </div>
+          </article>
+        ))
+      )}
+    </Card>
+  );
+}
+
+/* Delivery Missions (Rider-optimized large targets) */
+export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const isRider = w.member.role === 'rider';
+
+  return (
+    <Card
+      title="Delivery missions"
+      subtitle="Newly dispatched missions require all provider handoff attestations before pickup. Delivery quotes are not payments."
+    >
+      {w.missions.length === 0 ? (
+        <EmptyState icon={<Truck size={26} aria-hidden="true" />}>No authorized delivery missions.</EmptyState>
+      ) : (
+        <div className="mm-stack">
+          {w.missions.map((m) => {
+            const r = w.requests.find((x) => x.id === m.requestId);
+            return (
+              <article className="mm-item-panel" key={m.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong style={{ fontSize: '1.05rem' }}>
+                      {r ? `${r.quantity} ${r.category} · ${r.zone}` : 'Delivery mission'}
+                    </strong>
+                    <p className="mm-record-meta" style={{ marginTop: '0.15rem' }}>
+                      {r?.publicHub || 'Assigned public handoff'} · {formatMoney(m.deliveryFeePkr || 0)} fee quote
+                    </p>
+                  </div>
+                  <StatusBadge value={m.status} />
+                </div>
+
+                {m.scheduledPickupAt && (
+                  <p className="mm-field-hint" style={{ margin: 0 }}>
+                    Scheduled pickup: {formatDate(m.scheduledPickupAt)}
+                  </p>
+                )}
+
+                <div style={{ display: 'grid', gap: '0.2rem' }}>
+                  {m.allocationIds
+                    .map((id) => w.allocations.find((a) => a.id === id))
+                    .filter((a): a is net.Allocation => !!a)
+                    .map((a) => (
+                      <p className="mm-field-hint" key={a.id} style={{ margin: 0 }}>
+                        Collect {a.qty} {a.category} from{' '}
+                        <strong>{w.providers.find((p) => p.id === a.providerId)?.name || 'Assigned provider'}</strong>
+                      </p>
+                    ))}
+                </div>
+
+                <div className="mm-actions" style={{ flexDirection: isRider ? 'column' : 'row', alignItems: isRider ? 'stretch' : 'center' }}>
+                  {w.member.role === 'admin' && ['offered', 'accepted'].includes(m.status) && (
+                    <ConfirmDialog
+                      size="sm"
+                      label="Cancel mission"
+                      body="Cancel this mission before pickup?"
+                      busy={busy}
+                      onConfirm={() => void act('mission.cancel', { missionId: m.id })}
+                    />
+                  )}
+                  {isRider && m.status === 'offered' && (
+                    <Button
+                      size="lg"
+                      full
+                      disabled={busy}
+                      onClick={() => void act('mission.accept', { missionId: m.id })}
+                    >
+                      Accept mission
+                    </Button>
+                  )}
+                  {isRider && m.status === 'accepted' && m.incidentStatus !== 'open' && (
+                    <Button
+                      size="lg"
+                      full
+                      disabled={busy}
+                      onClick={() => void act('mission.pickup', { missionId: m.id })}
+                    >
+                      Confirm physical pickup
+                    </Button>
+                  )}
+                  {m.canIssueCode && (
+                    <Button
+                      size="lg"
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'Confirm that all collected units were physically received. For a partial receipt, use Delivery tracking.',
+                          )
+                        ) {
+                          void act('delivery.issueCode', { missionId: m.id });
+                        }
+                      }}
+                    >
+                      <KeyRound size={17} aria-hidden="true" />
+                      Issue full-receipt code
+                    </Button>
+                  )}
+                </div>
+
+                {w.member.role === 'admin' && ['offered', 'accepted'].includes(m.status) && m.incidentStatus !== 'open' && (
+                  <div className="mm-item-divider">
+                    <Form
+                      busy={busy}
+                      variant="secondary"
+                      button="Reschedule pickup"
+                      submit={(f) =>
+                        act('mission.reschedule', {
+                          missionId: m.id,
+                          pickupAt: new Date(str(f, 'pickupAt')).toISOString(),
+                        })
+                      }
+                    >
+                      <Field label="New pickup time">
+                        <Input name="pickupAt" type="datetime-local" required />
+                      </Field>
+                    </Form>
+                  </div>
+                )}
+
+                {isRider && m.status === 'picked-up' && (
+                  <div className="mm-item-divider">
+                    <Form
+                      busy={busy}
+                      full
+                      button="Verify receipt code"
+                      submit={(f) => act('delivery.verify', { missionId: m.id, code: str(f, 'code') })}
+                    >
+                      <p className="mm-field-hint" style={{ margin: 0 }}>
+                        {m.receiptPending
+                          ? 'Recipient has issued a receipt code.'
+                          : 'Ask the recipient to generate a 6-digit receipt code after handoff.'}
+                      </p>
+                      <Field label="Six-digit recipient code">
+                        <Input
+                          name="code"
+                          pattern="[0-9]{6}"
+                          maxLength={6}
+                          inputMode="numeric"
+                          placeholder="000000"
+                          required
+                          className="mono"
+                          style={{ fontSize: '1.2rem', letterSpacing: '0.18em', minHeight: 50 }}
+                        />
+                      </Field>
+                    </Form>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* Sponsorship */
+export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const openOptions = w.sponsorshipOptions.filter((m) => m.deliveryFeePkr > m.pledgedPkr);
+  return (
+    <div className="mm-split">
+      <Card
+        title="Open delivery quotes"
+        subtitle="Voluntary unpaid commitments only. No funds are collected or processed through MadadMesh."
+      >
+        {openOptions.length === 0 ? (
+          <EmptyState>No open delivery quotes requiring a pledge.</EmptyState>
+        ) : (
+          <div className="mm-stack">
+            {openOptions.map((m) => (
+              <article className="mm-item-panel" key={m.missionId}>
+                <strong>
+                  {m.quantity} {m.category} · {m.zone}
+                </strong>
+                <p className="mm-field-hint mono" style={{ margin: 0 }}>
+                  {formatMoney(m.deliveryFeePkr)} quote · {formatMoney(m.pledgedPkr)} pledged
+                </p>
+                <ProgressBar value={m.pledgedPkr} max={m.deliveryFeePkr} />
+                <Form
+                  busy={busy}
+                  button="Record unpaid pledge"
+                  submit={(f) =>
+                    act('sponsor.pledge', {
+                      missionId: m.missionId,
+                      amountPkr: num(f, 'amountPkr'),
+                    })
+                  }
+                >
+                  <Field label="Pledge amount (PKR)">
+                    <Input
+                      name="amountPkr"
+                      type="number"
+                      min={1}
+                      max={m.deliveryFeePkr - m.pledgedPkr}
+                      required
+                    />
+                  </Field>
+                </Form>
+              </article>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title="My pledge history" subtitle="Unpaid commitments recorded in this workspace.">
+        {w.pledges.length === 0 ? (
+          <EmptyState>No pledges recorded yet.</EmptyState>
+        ) : (
+          w.pledges.map((p) => (
+            <article className="mm-record" key={p.id}>
+              <div className="mm-record-main">
+                <strong className="mono">{formatMoney(p.amountPkr)}</strong>
+                <p className="mm-record-meta">Commitment only · not a payment</p>
+              </div>
+              <div className="mm-actions">
+                <StatusBadge value={p.status} />
+                {p.status === 'pledged' && (
+                  <ConfirmDialog
+                    size="sm"
+                    label="Cancel pledge"
+                    body="Withdraw this commitment before delivery completes?"
+                    busy={busy}
+                    onConfirm={() => void act('sponsor.cancelPledge', { pledgeId: p.id })}
+                  />
+                )}
+              </div>
+            </article>
+          ))
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* Activity Ledger */
+export function ActivityPanel({ w }: { w: net.Workspace }) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return w.events.filter(
+      (e) =>
+        !q ||
+        e.action.toLowerCase().includes(q) ||
+        e.actorRole.toLowerCase().includes(q) ||
+        e.reference.toLowerCase().includes(q),
+    );
+  }, [w.events, query]);
+
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  return (
+    <Card title="Activity ledger" subtitle="Immutable server-recorded workspace transaction history.">
+      {w.events.length > 0 && (
+        <SearchField
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            setPage(1);
+          }}
+          placeholder="Filter by action, role, or reference…"
+        />
+      )}
+      {filtered.length === 0 ? (
+        <EmptyState icon={<Activity size={24} aria-hidden="true" />}>No activity recorded yet.</EmptyState>
+      ) : (
+        <>
+          {paged.map((e) => (
+            <article className="mm-record" key={e.id}>
+              <div className="mm-record-main">
+                <strong>{formatTitle(e.action.replace('.', ' '))}</strong>
+                <p className="mm-record-meta">
+                  {formatTitle(e.actorRole)} · {formatDate(e.time)}
+                </p>
+              </div>
+              <span className="mono mm-field-hint">{e.reference.slice(0, 8)}</span>
+            </article>
+          ))}
+          <Pagination page={page} pageSize={pageSize} total={filtered.length} onPage={setPage} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+/* Guest Contribution Intentions Inbox (Admin) */
+export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  return (
+    <Card
+      title="Guest contribution intentions"
+      subtitle="Recorded unpaid intentions—never money received. Optional contacts are cleared when closed and pruned after 30 days."
+    >
+      {!w.donationIntents?.length ? (
+        <EmptyState>
+          No guest contribution intentions yet. Open public registration in Participants to receive them.
+        </EmptyState>
+      ) : (
+        <div className="mm-stack">
+          {w.donationIntents.map((d) => (
+            <article className="mm-item-panel" key={d.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div>
+                  <strong className="mono" style={{ fontSize: '1.1rem' }}>
+                    {formatMoney(d.amountPkr)}
+                  </strong>
+                  <p className="mm-record-meta">
+                    {formatDate(d.createdAt)} · Ref {d.id.slice(0, 8)}
+                  </p>
+                </div>
+                <StatusBadge value={d.status} />
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {d.allocations.map((a) => (
+                  <span key={a.category} className="mm-badge mm-badge--neutral">
+                    {formatTitle(a.category)}: {formatMoney(a.amountPkr)}
+                  </span>
+                ))}
+              </div>
+
+              <p className="mm-field-hint" style={{ margin: 0 }}>
+                {d.contact ? `Consented contact: ${d.contact}` : 'Anonymous intention (no contact provided).'}
+              </p>
+
+              <div className="mm-actions">
+                {d.status === 'intent-recorded' && (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void act('donation.review', { id: d.id, status: 'acknowledged' })}
+                  >
+                    Acknowledge intention
+                  </Button>
+                )}
+                {d.status !== 'closed' && (
+                  <ConfirmDialog
+                    size="sm"
+                    label="Close intention"
+                    body="Close this intention and permanently clear any contact email? This never marks funds received."
+                    busy={busy}
+                    onConfirm={() => void act('donation.review', { id: d.id, status: 'closed' })}
+                  />
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* Application Decision Mail Outbox (Admin) */
+export function ApprovalMailPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const notifications =
+    (
+      w as net.Workspace & {
+        onboarding?: {
+          notifications?: {
+            id: string;
+            role: string;
+            decision: string;
+            status: string;
+            attempts: number;
+            nextAttemptAt?: string;
+          }[];
+        };
+      }
+    ).onboarding?.notifications || [];
+
+  return (
+    <Card
+      title="Application decision emails"
+      subtitle="Queued after an approval is saved. Provider acceptance does not prove inbox delivery. Requires verified recipient email."
+    >
+      {!notifications.length ? (
+        <EmptyState>No decision emails queued yet.</EmptyState>
+      ) : (
+        notifications.map((n) => (
+          <article className="mm-record" key={n.id}>
+            <div className="mm-record-main">
+              <strong>
+                {formatTitle(n.role)} · {formatTitle(n.decision)}
+              </strong>
+              <p className="mm-record-meta">
+                {n.status === 'sent' ? 'Accepted by mail provider' : formatTitle(n.status)} · {n.attempts}{' '}
+                attempt(s)
+              </p>
+            </div>
+            <div className="mm-actions">
+              <StatusBadge value={n.status} />
+              {['pending', 'failed'].includes(n.status) && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy || n.attempts >= 5}
+                  onClick={() => void act('onboarding.notification.retry', { notificationId: n.id })}
+                >
+                  Retry notice
+                </Button>
+              )}
+            </div>
+          </article>
+        ))
+      )}
+    </Card>
+  );
+}
