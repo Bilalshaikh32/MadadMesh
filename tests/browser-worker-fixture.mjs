@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
 const db=new DatabaseSync(':memory:');
 for(const file of (await readdir(new URL('../drizzle/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort())db.exec(await readFile(new URL('../drizzle/'+file,import.meta.url),'utf8'));
-const DB={prepare(sql){return {bind(...args){return {run:()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}}),first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)})}}}},async batch(statements){db.exec('BEGIN IMMEDIATE');try{const rows=statements.map(s=>s.run());db.exec('COMMIT');return rows}catch(e){db.exec('ROLLBACK');throw e}}};
+const DB={prepare(sql){return {bind(...args){return {run:()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}}),first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),batchResult:()=>/^\s*SELECT\b/i.test(sql)?{results:db.prepare(sql).all(...args)}:{meta:{changes:Number(db.prepare(sql).run(...args).changes)}}}}}},async batch(statements){db.exec('BEGIN IMMEDIATE');try{const rows=statements.map(s=>s.batchResult());db.exec('COMMIT');return rows}catch(e){db.exec('ROLLBACK');throw e}}};
 const mail=[];
 globalThis.fetch=async(url,options)=>{
  if(url!=='https://api.brevo.com/v3/smtp/email')throw new Error('External network prohibited in browser fixture');
@@ -13,7 +13,7 @@ globalThis.fetch=async(url,options)=>{
 };
 const worker=(await import('../dist/server/index.js')).default;
 const port=Number(process.env.MADADMESH_BROWSER_PORT||6287),origin='https://127.0.0.1:'+port;
-const env={DB,APP_AUTH_PEPPER:'fixture-auth-pepper-not-used-in-production',APP_AUTH_REQUIRE_VERIFIED:'1',APP_AUTH_PUBLIC_ORIGIN:'https://127.0.0.1:'+port,BREVO_API_KEY:'fixture-mail-key',BREVO_FROM_EMAIL:'fixture@example.test',NETWORK_ADMIN_SETUP:'fixture-admin-code',NETWORK_CODE_PEPPER:'fixture-receipt-pepper-not-production',NETWORK_MAINTENANCE_TOKEN:'fixture-maintenance-key'};
+const env={DB,NETWORK_V2_ENABLED:process.env.MADADMESH_V2_FIXTURE==='1'?'1':undefined,APP_AUTH_PEPPER:'fixture-auth-pepper-not-used-in-production',APP_AUTH_REQUIRE_VERIFIED:'1',APP_AUTH_PUBLIC_ORIGIN:'https://127.0.0.1:'+port,BREVO_API_KEY:'fixture-mail-key',BREVO_FROM_EMAIL:'fixture@example.test',NETWORK_ADMIN_SETUP:'fixture-admin-code',NETWORK_CODE_PEPPER:'fixture-receipt-pepper-not-production',NETWORK_MAINTENANCE_TOKEN:'fixture-maintenance-key'};
 const server=https.createServer({key:await readFile(process.env.MADADMESH_FIXTURE_KEY),cert:await readFile(process.env.MADADMESH_FIXTURE_CERT)},async(req,res)=>{
  try{
   if(!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)){res.writeHead(403);res.end();return}
@@ -21,6 +21,9 @@ const server=https.createServer({key:await readFile(process.env.MADADMESH_FIXTUR
   if(req.url==='/__fixture/mail'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(mail));return}
   // Failure-case fixture simulates time advancing, never shipped in the Worker.
   if(req.method==='POST'&&req.url==='/__fixture/expire-reservations'){
+   if(env.NETWORK_V2_ENABLED==='1'){
+    db.exec("UPDATE allocations_v2 SET payload=json_set(payload,'$.respondBy',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 second')),version=version+1 WHERE status='reserved'; UPDATE workspaces_v2 SET revision=revision+1;");
+   }
    for(const row of db.prepare('SELECT id,data FROM live_workspaces').all()){
     const s=JSON.parse(row.data);
     for(const a of s.allocations)if(a.status==='reserved')a.respondBy=new Date(Date.now()-1000).toISOString();

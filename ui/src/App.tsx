@@ -1,3 +1,4 @@
+import HistoryPanel from './HistoryPanel';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -795,6 +796,7 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
                 <TrackingView w={w} act={run} busy={busy} refresh={refresh} />
               )}
               {currentView === 'donations' && <DonationsInboxPanel w={w} act={run} busy={busy} />}
+              {w.apiVersion===2&&(({requests:['requests'],allocations:['allocations'],missions:['missions'],participants:['providers','riders'],sponsorship:['pledges'],activity:['events'],pilot:['intakes']} as Record<string,string[]>)[currentView]||[]).filter(resource=>(w.historyCounts?.[resource]||0)>0).map(resource=><HistoryPanel key={w.id+'-'+resource} workspaceId={w.id} resource={resource} count={w.historyCounts?.[resource]||0}/>)}
               {currentView === 'pilot' && (
                 <PilotSafeguardsView
                   pilot={w.pilot}

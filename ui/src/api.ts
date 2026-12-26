@@ -22,7 +22,7 @@ export type RadarAction={requestId:string;zone:string;category:string;quantity:n
 export type RadarStockAlert={providerId:string;providerName:string;zone:string;category:string;status:StockFreshness['status'];lastConfirmedAt:string|null;reportedOnHand:number;reportedAvailable:number;freshUsable?:number;blockedAvailable?:number;committedQty?:number;blockedCommitmentQty?:number;reason?:string|null};
 export type NeedRadar={asOf:string;freshnessHours:number;deadlineSoonHours:number;summary:{openRequests:number;unmatchedRequests:number;overdueRequests:number;dueSoonRequests:number;unconfirmedListings:number;withoutDeadline:number};categories:RadarCategory[];zones:RadarZone[];actions:RadarAction[];stockAlerts:RadarStockAlert[]};
 export type DonationIntent={id:string;allocations:{category:string;amountPkr:number}[];amountPkr:number;contact:string|null;status:string;createdAt:string};
-export type Workspace={requestPolicy?:{activeRequests:number;outstandingUnitsPerCategory:number};slaPolicy?:{providerMinutes:number;riderMinutes:number};pilot?:PilotData;donationIntents?:DonationIntent[];id:string;name:string;member:Member;members:Member[];providers:Provider[];riders:Rider[];requests:RequestItem[];allocations:Allocation[];missions:Mission[];pledges:Pledge[];sponsorshipOptions:SponsorshipOption[];events:EventItem[];impact:Impact|null;radar:NeedRadar|null;categories:string[];zones:string[]};
+export type Workspace={apiVersion?:number;versions?:Record<string,number>;configVersion?:number;historyCounts?:Record<string,number>;requestPolicy?:{activeRequests:number;outstandingUnitsPerCategory:number};slaPolicy?:{providerMinutes:number;riderMinutes:number};pilot?:PilotData;donationIntents?:DonationIntent[];id:string;name:string;member:Member;members:Member[];providers:Provider[];riders:Rider[];requests:RequestItem[];allocations:Allocation[];missions:Mission[];pledges:Pledge[];sponsorshipOptions:SponsorshipOption[];events:EventItem[];impact:Impact|null;radar:NeedRadar|null;categories:string[];zones:string[]};
 export type Summary={id:string;name:string;role:Role};
 export type Result={reservationsExpired?:number;offersExpired?:number;rematched?:number;claimReference?:string;claimExpiresAt?:string;notificationStatus?:string;blockedAllocationIds?:string[];releasedAllocationIds?:string[];receiptQuantity?:number;residualQty?:number;requestRemainingQty?:number;partial?:boolean;id?:string;inviteCode?:string;deliveryCode?:string;expiresAt?:string;remaining?:number;deliveredQty?:number};
 export type Snapshot={revision:number;workspace:Workspace;result?:Result};
@@ -41,7 +41,21 @@ export const list=async(scope?:'admin'|'participant')=>({workspaces:await collec
 export const get=(id:string,scope?:'admin'|'participant')=>api<Snapshot>(base+'/'+encodeURIComponent(id)+(scope?'?scope='+scope:''));
 export const create=(name:string,adminSetupCode:string)=>api<Snapshot>(base,{name,adminSetupCode});
 export const join=(id:string,inviteCode:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id)+'/join',{inviteCode});
-export const action=(snapshot:Snapshot,name:string,payload:Record<string,unknown>)=>api<Snapshot>(base+'/'+encodeURIComponent(snapshot.workspace.id)+'/actions',{revision:snapshot.revision,commandId:crypto.randomUUID(),action:name,payload});
+export function action(snapshot:Snapshot,name:string,payload:Record<string,unknown>){
+ const w=snapshot.workspace,commandId=crypto.randomUUID();
+ if(w.apiVersion!==2)return api<Snapshot>(base+'/'+encodeURIComponent(w.id)+'/actions',{revision:snapshot.revision,commandId,action:name,payload});
+ const expectedVersions:Record<string,number>={config:w.configVersion??0};
+ const ids=new Set(Object.values(payload).filter((x):x is string=>typeof x==='string'));
+ if(w.member.entityId)ids.add(w.member.entityId);
+ if(name==='stock.set')ids.add(JSON.stringify([payload.providerId,payload.category]));
+ for(const [key,version] of Object.entries(w.versions||{})){
+  try{const [,id]=JSON.parse(key);if(ids.has(id))expectedVersions[key]=version;}catch{/* invalid version keys ignored */}
+ }
+ return api<Snapshot>('/api/network/v2/workspaces/'+encodeURIComponent(w.id)+'/actions',{commandId,action:name,payload,expectedVersions});
+}
+export const trackingCommand=(workspaceId:string,name:string,payload:Record<string,unknown>)=>api<Snapshot>('/api/network/v2/workspaces/'+encodeURIComponent(workspaceId)+'/actions',{commandId:crypto.randomUUID(),action:name,payload,expectedVersions:{}});
+export type HistoryRecord={id:string;version:number;status?:string;name?:string;category?:string;quantity?:number;qty?:number;amountPkr?:number;action?:string;createdAt?:string;time?:string;zone?:string};
+export const recordPage=(workspaceId:string,resource:string,cursor?:string|null)=>api<{records:HistoryRecord[];total:number;nextCursor:string|null}>('/api/network/v2/workspaces/'+encodeURIComponent(workspaceId)+'/records/'+encodeURIComponent(resource)+'?filter=history&limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
 export const intake=(text:string)=>api<Intake>('/api/intake',{text});
 
 // Follow bounded keyset pages rather than silently dropping networks after 50.

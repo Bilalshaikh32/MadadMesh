@@ -1,3 +1,4 @@
+import {D1ModeAwareStore} from './storage/mode-aware-store.js';
 // Worker runtime source. Built into a single module by build-worker.mjs.
 // Platform identity and site audience remain separate. The hosted release never serves simulated records.
 import {MAX_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';
@@ -16,7 +17,7 @@ function tokenMatches(expected,given){if(!expected)return false;let mismatch=exp
 export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}={}){return {
  async scheduled(_event,env={}){
   if(!env.DB)throw new Error('Maintenance database unavailable');
-  const result=await new D1LiveStore(env.DB).runMaintenance();
+  const result=await (env.NETWORK_V2_ENABLED==='1'?new D1ModeAwareStore(env.DB):new D1LiveStore(env.DB)).runMaintenance();
   // Counts only. Never log workspace records, donor contacts or GPS.
   console.info('madadmesh_maintenance',JSON.stringify(result));
   if(result.conflicts)console.warn('madadmesh_maintenance_conflicts',result.conflicts);
@@ -43,7 +44,7 @@ export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}=
   if(!env.GEMINI_API_KEY||!identity||!env.DB||!authStore||typeof env.APP_AUTH_PEPPER!=='string'||env.APP_AUTH_PEPPER.length<24)return false;
   if(workspaceId!==undefined&&(typeof workspaceId!=='string'||!/^[a-f0-9-]{36}$/i.test(workspaceId)))return false;
   try{
-   const store=new D1LiveStore(env.DB);
+   const store=env.NETWORK_V2_ENABLED==='1'?new D1ModeAwareStore(env.DB):new D1LiveStore(env.DB);
    const rows=workspaceId?[await store.get(workspaceId)]:await store.list(identity);
    return rows.some(row=>row?.state?.members?.some(member=>member.userId===identity&&['admin','citizen'].includes(member.role)&&(!mfaEnabled||member.role!=='admin'||appIdentity?.mfa?.verified===true)));
   }catch{return false}
@@ -63,7 +64,7 @@ export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}=
    return await authStore.hit('intake:'+await digest('global','budget'),bucket)<=120;
   }catch{return false}
  };
- if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,requireCoordinatorMfa:mfaEnabled,coordinatorMfa:appIdentity?.mfa?.verified===true,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,rateLimitAdmin,requireDurableLimits:true,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
+ if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?(env.NETWORK_V2_ENABLED==='1'?new D1ModeAwareStore(env.DB):new D1LiveStore(env.DB)):null,identity,commandPepper:env.APP_AUTH_PEPPER,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,requireCoordinatorMfa:mfaEnabled,coordinatorMfa:appIdentity?.mfa?.verified===true,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,rateLimitAdmin,requireDurableLimits:true,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
  if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,await intakeMember(url.searchParams.get('workspaceId')||undefined))):methodNotAllowed('GET');
  if(path==='/api/intake/smoke'){
   if(request.method!=='POST')return methodNotAllowed('POST');

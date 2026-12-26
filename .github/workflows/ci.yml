@@ -27,3 +27,11 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Isolated browser workflow and donation retry regression
         run: bash tests/run-browser-regression.sh
+      - name: Normalized D1 browser workflow
+        env:
+          MADADMESH_V2_FIXTURE: '1'
+        run: bash tests/run-browser-regression.sh
+      - name: Isolated workerd D1 transaction and migration checks
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/madadmesh-d1-emulator" miniflare@4.20260730.0
+          MADADMESH_MINIFLARE_MODULE="$RUNNER_TEMP/madadmesh-d1-emulator/node_modules/miniflare/dist/src/index.js" node tests/phase2-d1-emulator.mjs
