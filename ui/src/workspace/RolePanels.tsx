@@ -1186,9 +1186,32 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
   );
 }
 
+/* Response deadlines are server-enforced; the clock is informational. */
+function useResponseClock(){
+ const [now,setNow]=useState(Date.now);
+ useEffect(()=>{const refresh=()=>setNow(Date.now());const timer=window.setInterval(refresh,1000);document.addEventListener('visibilitychange',refresh);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}},[]);
+ return now;
+}
+function responseOverdue(offer:net.ResponseOffer,now:number){return offer.responseStatus==='overdue'||(!!offer.respondBy&&Date.parse(offer.respondBy)<=now)}
+function ResponseDeadline({offer,now}:{offer:net.ResponseOffer;now:number}){
+ if(offer.expiredAt||offer.offerExpiredAt)return <p className="mm-field-hint">Response window expired. Coordinator review available.</p>;
+ if(offer.responseStatus==='closed')return null;
+ if(!offer.respondBy)return <p className="mm-field-hint">Legacy offer: no recorded response deadline. Coordinator review required.</p>;
+ const seconds=Math.max(0,Math.ceil((Date.parse(offer.respondBy)-now)/1000));
+ return <p className="mm-field-hint"><strong>{responseOverdue(offer,now)?'Response overdue':Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s remaining'}</strong> · Respond by {formatDate(offer.respondBy)}. {responseOverdue(offer,now)?'Do not accept; contact the coordinator.':''}</p>;
+}
 /* Allocations / Reservations */
 export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  const now=useResponseClock();
   return (
+    <div className="mm-stack">
+    {w.member.role==='admin'&&w.slaPolicy&&<Card title="Response policy" subtitle="New offers use these windows. Existing deadlines never change silently; review legacy offers manually.">
+      <Form key={w.slaPolicy.providerMinutes+'-'+w.slaPolicy.riderMinutes} busy={busy} button="Save response windows" submit={f=>act('sla.configure',{providerMinutes:num(f,'providerMinutes'),riderMinutes:num(f,'riderMinutes')})}>
+        <div className="mm-form-grid"><Field label="Provider response (minutes)"><Input name="providerMinutes" type="number" min={5} max={1440} defaultValue={w.slaPolicy.providerMinutes} required/></Field><Field label="Rider response (minutes)"><Input name="riderMinutes" type="number" min={2} max={120} defaultValue={w.slaPolicy.riderMinutes} required/></Field></div>
+      </Form>
+      <Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>Process overdue offers</Button>
+      <p className="mm-field-hint">Only unaccepted, pre-custody offers are eligible. Accepted stock and sponsor pledges stay protected.</p>
+    </Card>}
     <Card
       title="Stock reservations"
       subtitle="Declining releases reserved stock and triggers deterministic fallback matching across eligible providers."
@@ -1207,6 +1230,7 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                 {w.providers.find((p) => p.id === a.providerId)?.name || 'Assigned provider'} ·{' '}
                 {w.requests.find((r) => r.id === a.requestId)?.zone || 'Allocated request'}
               </p>
+              {(a.status==='reserved'||a.expiredAt)&&<ResponseDeadline offer={a} now={now}/>}
             </div>
             <div className="mm-actions">
               <StatusBadge value={a.status} />
@@ -1214,7 +1238,7 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                 <>
                   <Button
                     size="sm"
-                    disabled={busy}
+                    disabled={busy||responseOverdue(a,now)}
                     onClick={() => void act('allocation.decide', { allocationId: a.id, accept: true })}
                   >
                     Accept
@@ -1222,7 +1246,7 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                   <Button
                     size="sm"
                     variant="danger"
-                    disabled={busy}
+                    disabled={busy||responseOverdue(a,now)}
                     onClick={() => void act('allocation.decide', { allocationId: a.id, accept: false })}
                   >
                     Decline
@@ -1245,12 +1269,14 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
         ))
       )}
     </Card>
+    </div>
   );
 }
 
 /* Delivery Missions (Rider-optimized large targets) */
 export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
   const isRider = w.member.role === 'rider';
+  const now=useResponseClock();
   const self = w.riders.find(r=>r.id===w.member.entityId);
   const eligible = w.riders.filter(r=>riderEligible(w,r));
 
@@ -1263,6 +1289,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
       title="Delivery missions"
       subtitle="Newly dispatched missions require all provider handoff attestations before pickup. Delivery quotes are not payments."
     >
+      {w.member.role==='admin'&&<Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>Process overdue offers</Button>}
       {w.missions.length === 0 ? (
         <EmptyState icon={<Truck size={26} aria-hidden="true" />}>No authorized delivery missions.</EmptyState>
       ) : (
@@ -1283,6 +1310,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                   <StatusBadge value={m.status} />
                 </div>
 
+                {(m.status==='offered'||m.offerExpiredAt)&&<ResponseDeadline offer={m} now={now}/>}
                 {m.scheduledPickupAt && (
                   <p className="mm-field-hint" style={{ margin: 0 }}>
                     {m.pickupScheduleEnforced?'Pickup not before':'Legacy advisory pickup time'}: {formatDate(m.scheduledPickupAt)}
@@ -1315,7 +1343,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                     <Button
                       size="lg"
                       full
-                      disabled={busy||self?.available===false||m.incidentStatus==='open'}
+                      disabled={busy||self?.available===false||m.incidentStatus==='open'||responseOverdue(m,now)}
                       onClick={() => void act('mission.accept', { missionId: m.id })}
                     >
                       Accept mission

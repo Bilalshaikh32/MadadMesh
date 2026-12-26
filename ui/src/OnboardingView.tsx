@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
-import { api, type Workspace } from './api';
+import { api, collectPages, type Workspace } from './api';
 import {
   Banner,
   Button,
@@ -109,14 +109,15 @@ export function ApplicationDesk({
 
   useEffect(() => {
     let active = true;
+    const controller=new AbortController();
     Promise.allSettled([
-      api<{ workspaces: PublicWorkspace[] }>('/api/network/public'),
-      api<{ applications: OwnApplication[] }>('/api/network/applications'),
+      collectPages<PublicWorkspace>('/api/network/public','workspaces',controller.signal),
+      collectPages<OwnApplication>('/api/network/applications','applications',controller.signal),
     ])
       .then(([publicResult, ownResult]) => {
         if (!active) return;
-        const publicNetworks = publicResult.status === 'fulfilled' ? publicResult.value.workspaces : [];
-        const own = ownResult.status === 'fulfilled' ? ownResult.value.applications : [];
+        const publicNetworks = publicResult.status === 'fulfilled' ? publicResult.value : [];
+        const own = ownResult.status === 'fulfilled' ? ownResult.value : [];
         const merged = [...publicNetworks];
         for (const a of own) {
           if (!merged.some((x) => x.id === a.workspaceId)) {
@@ -143,7 +144,7 @@ export function ApplicationDesk({
         if (active) setLoading(false);
       });
     return () => {
-      active = false;
+      active = false;controller.abort();
     };
   }, []);
 

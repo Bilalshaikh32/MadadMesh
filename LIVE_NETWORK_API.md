@@ -122,3 +122,10 @@ Active demand excludes delivered/cancelled requests. Unmatched = requested minus
 - `POST /api/network/public/:id/donation` optionally accepts client UUIDv4 submissionId. A repeat with identical normalized intent returns original receipt (200); changed content with same ID returns 409. First submission 201; no payment.
 - Applications expire after 30 days pending; bounded review history and per-source throttling. Approval status is independent of email delivery. Uncertain notification retries require explicit confirmDuplicateRisk; see docs/notification-reliability.md.
 - `POST /api/intake` supports workspaceId. Paid AI adapter only sends bounded normalized structured evidence, only for current authorized request-writing members subject to durable account, source and global quotas. Local parser remains available.
+
+## v0.9.2 candidate additions
+- GET /api/release: public build version/fingerprint only, compare with dist/release.json.
+- Verified signup uses generic HTTP 202 and no session; sign in before verification. Coordinator MFA required in verified mode. POST /api/auth/mfa/start (password), /confirm (TOTP during enrollment), /verify (TOTP or unused recovery code) use a verified password session and same-origin JSON.
+- Workspace actions sla.configure (providerMinutes, riderMinutes), sla.sweep are coordinator-only. New allocation and mission records include respondBy; responseStatus is derived at read time. Existing deadlines immutable and legacy records explicitly require review. Expired pre-custody records are processed by protected maintenance or coordinator sweep.
+- GET /api/network/public, /workspaces, /applications support bounded keyset pages (limit 1–50, cursor from nextCursor). Existing item arrays are unchanged. GET /api/network/maintenance/status is maintenance-token protected.
+- The coordinator's pilot object includes read-only readiness counters; these are operational signals, not independent field certification.

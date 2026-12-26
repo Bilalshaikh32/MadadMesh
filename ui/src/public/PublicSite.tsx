@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { Banner, BrandMark, Field, Input, SkeletonBlock, StatTile, StatusBadge, formatMoney } from '../components/ui';
+import {collectPages} from '../api';
 import './public.css';
 
 const NetworkScene3D = lazy(() => import('../components/NetworkScene3D'));
@@ -165,10 +166,7 @@ export default function PublicSite() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/network/public', { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error('Network unavailable');
-        const result: { workspaces?: PublicNetwork[] } = await response.json();
-        const list = Array.isArray(result.workspaces) ? result.workspaces : [];
+        const list=await collectPages<PublicNetwork>('/api/network/public','workspaces',controller.signal);
         setNetworks(list);
         setSelected((old) => { const next=list.some((x) => x.id === old) ? old : list.length === 1 ? list[0].id : ''; selectedRef.current=next; return next; });
         setState('ready');

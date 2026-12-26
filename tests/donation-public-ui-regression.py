@@ -12,7 +12,7 @@ import re
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("MADADMESH_UI_ORIGIN", "http://127.0.0.1:6287")
-assert re.match(r"^http://(?:127\.0\.0\.1|localhost):\d+$", BASE), "Use an isolated local UI only."
+assert re.match(r"^https?://(?:127\.0\.0\.1|localhost):\d+$", BASE), "Use an isolated local UI only."
 NETWORKS = [
     {"id": "network-a", "name": "Fixture network A", "impact": {"requests": 0, "verifiedDeliveries": 0, "categories": []}},
     {"id": "network-b", "name": "Fixture network B", "impact": {"requests": 0, "verifiedDeliveries": 0, "categories": []}},
@@ -25,7 +25,7 @@ async def main():
     async with async_playwright() as playwright:
         binary = os.environ.get("CHROMIUM_PATH")
         browser = await playwright.chromium.launch(**({"executable_path": binary} if binary else {}), headless=True, args=["--no-sandbox"])
-        page = await browser.new_page()
+        page = await browser.new_page(ignore_https_errors=True)
         async def mock_api(route):
             url = route.request.url
             if url.endswith("/api/network/public"):

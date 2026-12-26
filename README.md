@@ -1,6 +1,8 @@
 # MadadMesh — Help, connected.
 
-**Current public release:** v0.9.0 at [MadadMesh](https://madadmesh-codestorm.distinctferret64.chatgpt.site). The release is a controlled-pilot prototype, not a production certification. No real partners, aid delivery, paid donations or certified provider claims are implied.
+**Last verified public build:** v0.9.1 (CodeStorm demo, PR #11; GitHub merge commit `6bd28863de51`, hosting version 15) at [MadadMesh](https://madadmesh-codestorm.distinctferret64.chatgpt.site). The release is a controlled-pilot prototype, not a production certification. No real partners, aid delivery, paid donations or certified provider claims are implied.
+
+**Development candidate:** v0.9.2. A merge or manifest label alone does not verify deployment. Compare the candidate build fingerprint in `dist/release.json` with `GET /api/release` after an authorized deployment. See [operational SLA and retention runbook](docs/operational-sla.md), [security rollout](docs/security-rollout.md), and [controlled field pilot](docs/controlled-field-pilot.md).
 
 CodeStorm Karachi 2026 · Khidmat Track. MadadMesh coordinates essential aid across multiple providers, available inventory, community need, delivery capacity and recipient confirmation. It is not a listing-only donation platform.
 
@@ -24,7 +26,7 @@ Implemented, tested locally and deployed publicly. 78/78 automated tests and Rea
 - Capture-time GPS visibility expiry and next-write pruning, narrower provider visibility; protected bounded maintenance endpoint purges dormant expired points when invoked. Production maintenance scheduling and backup retention still require configuration.
 - Admin coordination center shows real request, allocation/provider, rider and receipt stages, audit and live shortages. GitHub CI is configured for pull requests and main pushes.
 
-## v0.9.1 pilot integrity and redesigned interface candidate
+## v0.9.1 pilot integrity and redesigned interface (published CodeStorm demo)
 - Record actual provider custody and deduct the per-allocation stock exactly once; aggregate rider pickup does not repeat the debit. Actual post-handoff counts and unsafe transfer discrepancies are retained for incident review.
 - Record truthful shortages, release blocked uncollected commitments with explicit no-handoff confirmation, allow immediate hub suspension, and reassign pre-custody requests without erasing the original record. Coordinator alone oversees active mission reassignment/release.
 - Preserve verified partial deliveries after cancelling outstanding demand; separate effective requested, original requested, cancelled outstanding, reported free and fresh safe allocatable units. Display actual residual mission quantities. Historical partial pledge amounts require review, not payment.

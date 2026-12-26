@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newLiveWorkspace,livePilotReadiness,liveView,applyLiveAction} from '../network-engine.js';
+test('pilot readiness is coordinator-only and never asserts independent field verification',async()=>{
+ const s=newLiveWorkspace('Synthetic readiness only','admin');
+ s.members.push({id:'cit',userId:'citizen',role:'citizen',entityId:null});
+ const blank=livePilotReadiness(s);assert.equal(blank.softwareSignalsSatisfied,false);assert.equal(blank.providersWithSafeStock,0);
+ assert.equal(liveView(s,'citizen').pilot.readiness,undefined);
+ await applyLiveAction(s,'admin','pilot.enable',{});
+ const hub=(await applyLiveAction(s,'admin','pilot.hub.create',{name:'Fixture hall',zone:'Lyari',placeType:'community-centre'})).id;
+ await applyLiveAction(s,'admin','pilot.hub.review',{hubId:hub,decision:'approved',publicAccessConfirmed:true,reviewReference:'fixture-review'});
+ const p=(await applyLiveAction(s,'admin','provider.create',{name:'Fixture provider',zone:'Lyari'})).id;
+ const r=(await applyLiveAction(s,'admin','rider.create',{name:'Fixture rider',zone:'Lyari'})).id;
+ s.members.push({id:'prov',userId:'provider',role:'provider',entityId:p},{id:'ride',userId:'rider',role:'rider',entityId:r});
+ const future=new Date(Date.now()+3600000).toISOString();
+ await applyLiveAction(s,'provider','pilot.provider.submit',{providerId:p,organizationType:'charity',organizationName:'Fixture provider',contactName:'Synthetic contact',contactEmail:'fixture@example.test',evidenceReference:'fixture-evidence'});
+ await applyLiveAction(s,'admin','pilot.provider.review',{providerId:p,decision:'approved',evidenceReviewed:true,expiresAt:future,reviewReference:'fixture-reference'});
+ await applyLiveAction(s,'provider','stock.set',{providerId:p,category:'ration packs',quantity:10,quality:{physicallyConfirmed:true,safeQuantity:10,condition:'intact',expiryAt:future,reference:'fixture-count',batchId:'fixture-batch',sourceReference:'fixture-source'}});
+ const ready=liveView(s,'admin').pilot.readiness;
+ assert.equal(ready.softwareSignalsSatisfied,true);assert.equal(ready.fieldReadiness,'not-independently-verified');
+ assert.equal(liveView(s,'provider').pilot.readiness,undefined);
+ await applyLiveAction(s,'rider','rider.availability',{available:false});
+ assert.equal(livePilotReadiness(s).softwareSignalsSatisfied,false);
+});

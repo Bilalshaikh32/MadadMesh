@@ -70,6 +70,7 @@ test('bounded token-gated maintenance removes stale GPS and expired donor contac
  let DatabaseSync;try{({DatabaseSync}=await import('node:sqlite'))}catch{t.skip();return}
  const db=new DatabaseSync(':memory:');try{
   db.exec(await readFile(new URL('../drizzle/0000_live_workspaces.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0006_maintenance_health.sql',import.meta.url),'utf8'));
   const adapter={prepare(sql){return {bind(...args){return {run:()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}}),first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)})}}}}};
   const store=new D1LiveStore(adapter),now=Date.now(),old=new Date(now-120000).toISOString(),recent=new Date(now-1000).toISOString(),expired=new Date(now-31*86400000).toISOString();
   const s=newLiveWorkspace('Dormant workspace',owner),d=newLiveWorkspace('Donor-only dormant workspace',owner);

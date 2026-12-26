@@ -31,8 +31,11 @@ const cards = [
 
 export type AuthSession = {
   ready?: boolean;
+  registrationPending?: boolean;
+  message?: string;
   authenticated: boolean;
-  account?: { id: string; email: string; emailVerified: boolean };
+  account?: { id: string; email: string; emailVerified: boolean; mfa?:{enrolled:boolean;verified:boolean;expiresAt:number|null} };
+  mfaEnabled?: boolean;
   verificationRequired?: boolean;
   verificationEnforced?: boolean;
   mailConfigured?: boolean;
@@ -97,6 +100,45 @@ function CenterCard({
       </main>
     </AuthChrome>
   );
+}
+
+export function MfaGate({session,manage=false,admin=false}:{session:AuthSession;manage?:boolean;admin?:boolean}){
+ const enrolled=!!session.account?.mfa?.enrolled,verified=!!session.account?.mfa?.verified;
+ const setup=!enrolled||(manage&&verified);
+ const [password,setPassword]=useState(''),[code,setCode]=useState(''),[secret,setSecret]=useState(''),[recovery,setRecovery]=useState<string[]>([]),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const operation=useRef(false);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(operation.current)return;operation.current=true;setBusy(true);setError('');
+  try{
+   if(setup&&!secret){
+    const data=await api<{secret:string}>('/api/auth/mfa/start',{password});setSecret(data.secret);setPassword('');
+   }else if(setup){
+    const data=await api<{recoveryCodes:string[]}>('/api/auth/mfa/confirm',{code});setRecovery(data.recoveryCodes);setSecret('');setCode('');
+   }else{
+    await api('/api/auth/mfa/verify',{code});location.reload();
+   }
+  }catch(e){setError(errText(e,'Security verification failed. Try again.'))}finally{setBusy(false);operation.current=false}
+ }
+ const done=()=>location.assign(admin?'/admin':'/portal'+location.search);
+ return <CenterCard title={recovery.length?'Save your recovery codes':setup?(enrolled?'Replace authenticator':'Set up two-step verification'):'Two-step verification'} icon={<ShieldCheck size={24} aria-hidden="true"/>}>
+  {recovery.length?<div className="mm-stack">
+    <Banner tone="warn">These eight one-time recovery codes are shown only now. Store them privately in a password manager or offline. Do not share them. Replacing your authenticator invalidates previous codes.</Banner>
+    <div className="mm-stack" aria-label="Recovery codes">{recovery.map(c=><code key={c}>{c}</code>)}</div>
+    <label className="mm-check-row"><input type="checkbox" checked={saved} onChange={e=>setSaved(e.target.checked)}/><span>I saved my recovery codes securely.</span></label>
+    <Button full disabled={!saved} onClick={done}>Continue to workspace</Button>
+  </div>:<form className="mm-form" onSubmit={submit}>
+    <p className="mm-field-hint">{setup?(secret?'In your authenticator app, add a time-based account named MadadMesh using this setup key. Enter the six-digit code.':'Confirm your password to set up a private authenticator. Coordinator access requires it.'): 'Enter your six-digit authenticator code or unused recovery code. Verification expires after 30 minutes.'}</p>
+    {setup&&!secret?<Field label="Current password"><Input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} required/></Field>:<>
+      {secret&&<Field label="Authenticator setup key"><Input readOnly value={secret} autoComplete="off"/></Field>}
+      <Field label={setup?'Authenticator code':'Authenticator or recovery code'}><Input type="text" autoComplete="one-time-code" inputMode={setup?'numeric':'text'} value={code} onChange={e=>setCode(e.target.value)} maxLength={setup?6:40} required/></Field>
+    </>}
+    <Button type="submit" full disabled={busy}>{busy?'Checking…':setup&&!secret?'Get setup key':setup?'Confirm authenticator':'Verify code'}</Button>
+    {secret&&<Button variant="secondary" disabled={busy} onClick={()=>{setSecret('');setCode('')}}>Start again</Button>}
+    {manage&&verified&&<Button variant="secondary" disabled={busy} onClick={done}>Cancel</Button>}
+    <Button variant="secondary" full disabled={busy} onClick={async()=>{try{await signOutAccount();location.assign(admin?'/admin':'/login')}catch{setError('Could not sign out. Try again.')}}}>Sign out</Button>
+  </form>}
+  {error&&<Banner tone="error" role="alert">{error}</Banner>}
+ </CenterCard>;
 }
 
 export function VerificationPending({
@@ -408,6 +450,11 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
         ...(submission.mode === 'register' ? { consent:submission.consent } : {}),
       });
       if(!mounted.current)return;
+      if(session.registrationPending){
+        setMode('login');setPassword('');setConfirm('');
+        setNotice(session.message||'If registration is available, check your email. Sign in before opening the verification link.');
+        return;
+      }
       if (session.verificationRequired && !session.account?.emailVerified) {
         setPending({session,href:submission.href,email:submission.email});
         setPassword('');

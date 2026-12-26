@@ -26,6 +26,7 @@ import PublicSite from './public/PublicSite';
 import AuthPage, {
   EmailVerificationPage,
   VerificationPending,
+  MfaGate,
   getAccountSession,
   participantRoles,
   signOutAccount,
@@ -105,6 +106,8 @@ const toastMessages: Record<string, string> = {
   'rider.create': 'Rider registered',
   'rider.availability':'Rider availability updated',
   'mission.decline':'Offer declined; coordinator needs to reassign',
+  'sla.configure':'Response windows saved',
+  'sla.sweep':'Overdue offers processed; check current reservations and missions',
   'mission.reassign':'Mission reassigned; reservations preserved',
   'member.invite': 'Invitation created',
   'member.revoke': 'Member access removed',
@@ -169,6 +172,7 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
   const wanted = participantRoles.includes(params.get('apply') as any) ? params.get('apply') : null;
 
   const explicitWorkspace = params.get('workspace');
+  const manageSecurity=admin&&params.get('security')==='1';
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null);
   const [accountSession, setAccountSession] = useState(false);
   const [accountInfo, setAccountInfo] = useState<AuthSession | null>(null);
@@ -239,6 +243,7 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
    if(!valid())return;
    if(s.ready&&s.authenticated&&s.mode!=='local-development'&&account?.ready===false)throw Error('Account service is temporarily unavailable.');
    setAccountSession(!!account?.authenticated);setAccountInfo(account);
+   if(account?.mfaEnabled&&account.account?.emailVerified&&(admin||account.account.mfa?.enrolled)&&(!account.account.mfa?.verified||manageSecurity))return;
    if(s.ready&&s.authenticated&&(admin||account?.authenticated||s.mode==='local-development')){
     const found=await net.list(scope);if(!valid())return;
     const ws=found.workspaces.filter(x=>admin?x.role==='admin':x.role!=='admin'&&(!wanted||x.role===wanted));setList(ws);
@@ -250,17 +255,17 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
     }else{
      setWelcome(true);
      if(!admin){
-      const mine=await net.api<{applications:{workspaceId:string;application:{status:string;role:string}|null}[]}>('/api/network/applications').catch(()=>null);if(!valid())return;
-      const candidates=mine?.applications.filter(a=>a.application?.status==='pending'&&(!wanted||a.application.role===wanted)&&(!explicitWorkspace||a.workspaceId===explicitWorkspace))||[];
+      const mine=await net.collectPages<{workspaceId:string;application:{status:string;role:string}|null}>('/api/network/applications','applications').catch(()=>null);if(!valid())return;
+      const candidates=mine?.filter(a=>a.application?.status==='pending'&&(!wanted||a.application.role===wanted)&&(!explicitWorkspace||a.workspaceId===explicitWorkspace))||[];
       if(candidates.length===1)setPendingWorkspace(candidates[0].workspaceId);
      }
     }
    }
   }catch(e){if(valid())setError(e instanceof Error?e.message:'Unable to reach workspace')}
   finally{if(valid())setLoading(false)}
- },[scope,admin,wanted,explicitWorkspace,setCurrent]);
+ },[scope,admin,wanted,explicitWorkspace,setCurrent,manageSecurity]);
  useEffect(()=>{alive.current=true;void boot();return()=>{alive.current=false;bootEpoch.current++;epoch.current++}},[boot]);
- const refresh=useCallback(async()=>{if(locked.current||refreshing.current||!current.current)return;refreshing.current=true;const id=current.current.workspace.id,original=current.current;try{const result=await net.get(id,scope);if(!locked.current&&current.current===original&&result.revision>=original.revision){setCurrent(result);setStale(false)}}catch(e){if(current.current===original&&e instanceof net.ApiError&&[401,403,404].includes(e.status)){setCurrent(null);setSecret(null);setList([]);setWelcome(true);setStale(false);if(e.status===401){setAccountSession(false);setAccountInfo(null);setPendingWorkspace(null);setStatus(previous=>previous?{...previous,authenticated:false}:previous);toast.error('Your session ended. Sign in again.')}else {try{await reloadList()}catch(err){setError(err instanceof Error?err.message:'Unable to reload authorized workspaces.')}toast.error('Workspace access changed. Choose another authorized workspace.')}}else if(current.current===original){setStale(true)}}finally{refreshing.current=false}},[setCurrent,reloadList,scope]);
+ const refresh=useCallback(async()=>{if(locked.current||refreshing.current||!current.current)return;refreshing.current=true;const id=current.current.workspace.id,original=current.current;try{const result=await net.get(id,scope);if(!locked.current&&current.current===original&&result.revision>=original.revision){setCurrent(result);setStale(false)}}catch(e){if(current.current===original&&e instanceof net.ApiError&&[401,403,404].includes(e.status)){setCurrent(null);setSecret(null);setList([]);setWelcome(true);setStale(false);if(e.status===401){setAccountSession(false);setAccountInfo(null);setPendingWorkspace(null);setStatus(previous=>previous?{...previous,authenticated:false}:previous);toast.error('Your session or security verification expired. Sign in or verify again.');void boot()}else {try{await reloadList()}catch(err){setError(err instanceof Error?err.message:'Unable to reload authorized workspaces.')}toast.error('Workspace access changed. Choose another authorized workspace.')}}else if(current.current===original){setStale(true)}}finally{refreshing.current=false}},[setCurrent,reloadList,scope,boot]);
   useEffect(() => {
     const t = window.setInterval(() => {
       if (!document.hidden) void refresh();
@@ -313,6 +318,7 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
       return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Action failed');
+      if(e instanceof net.ApiError&&e.status===401){void boot();}
       if (e instanceof net.ApiError && (e.status === 409 || e.revision !== undefined)) {
         try {
           if (current.current?.workspace.id === original.workspace.id) {
@@ -397,6 +403,9 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
         mailConfigured={accountInfo.mailConfigured}
       />
     );
+  }
+  if(!loading&&!error&&accountInfo?.mfaEnabled&&accountInfo.account?.emailVerified&&(admin||accountInfo.account.mfa?.enrolled)&&(!accountInfo.account.mfa?.verified||manageSecurity)){
+    return <MfaGate session={accountInfo} manage={manageSecurity} admin={admin}/>;
   }
   if (!loading && !error && status?.authenticated && pendingWorkspace && !admin) {
     return <PendingApplicationPage workspaceId={pendingWorkspace} onBack={() => setPendingWorkspace(null)} />;
@@ -589,6 +598,7 @@ function WorkspaceApp({ admin }: { admin: boolean }) {
           </div>
 
           <div className="mm-topbar-right">
+            {admin&&accountInfo?.mfaEnabled&&<a className="mm-btn mm-btn--secondary mm-btn--sm" href="/admin?security=1">Security</a>}
             <span className={`mm-conn ${status?.ready ? 'mm-conn--online' : ''}`}>
               <span className="mm-conn-dot" aria-hidden="true" />
               <span className="mm-conn-text">
