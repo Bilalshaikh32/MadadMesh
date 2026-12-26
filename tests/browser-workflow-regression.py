@@ -91,7 +91,7 @@ async def mfa_enroll(ctx):
         await expect(page.get_by_role("heading",name="Save your recovery codes")).to_be_visible()
         await page.get_by_role("checkbox",name="I saved my recovery codes securely.").check()
         await page.get_by_role("button",name="Continue to workspace").click()
-        await expect(page.get_by_text("Create coordinator workspace",exact=True)).to_be_visible()
+        await expect(page.get_by_role("button",name="Create coordinator workspace",exact=True)).to_be_visible()
         await page.close()
 
 async def main():
