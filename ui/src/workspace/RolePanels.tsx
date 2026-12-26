@@ -809,28 +809,36 @@ export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; b
 }
 
 /* Request Form & List (Citizen & Admin) */
-type IntakeSuggestion=net.Intake&{missingFields?:string[];ambiguousFields?:string[];needsClarification?:boolean;notice?:string};
+type IntakeSuggestion=net.Intake&{missingFields?:string[];ambiguousFields?:string[];needsClarification?:boolean;notice?:string;geminiPreview?:string;previewToken?:string;humanReviewRequired?:boolean};
 function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
   const [natural, setNatural] = useState('');
   const [parsing, setParsing] = useState(false);
   const [extraction, setExtraction] = useState<IntakeSuggestion | null>(null);
   const [intakeError,setIntakeError]=useState('');
+  const [adultProfessional,setAdultProfessional]=useState(false);
+  const [externalConsent,setExternalConsent]=useState(false);
+  const [reviewedAiFields,setReviewedAiFields]=useState(false);
   const [category, setCategory] = useState('');
   const [quantity, setQuantity] = useState('');
   const [zone, setZone] = useState('');
   const [description, setDescription] = useState('');
 
   const intakeRequest=useRef(createLatestRequest());
-  useEffect(()=>()=>intakeRequest.current.cancel(),[w.id]);
-  function editNatural(text:string){intakeRequest.current.cancel();setParsing(false);setExtraction(null);setIntakeError('');setNatural(text)}
-  async function parse() {
+  useEffect(()=>{intakeRequest.current.cancel();setExtraction(null);setAdultProfessional(false);setExternalConsent(false);setReviewedAiFields(false);return ()=>intakeRequest.current.cancel();},[w.id]);
+  function resetIntakeConsent(){setAdultProfessional(false);setExternalConsent(false);setReviewedAiFields(false);}
+  function editNatural(text:string){intakeRequest.current.cancel();setParsing(false);setExtraction(null);setIntakeError('');resetIntakeConsent();setNatural(text)}
+  async function parse(mode:'local'|'gemini'='local') {
     if (!natural.trim()||parsing) return;
-    const request=intakeRequest.current.begin();setParsing(true);setIntakeError('');setExtraction(null);
+    const prior=extraction;
+    if(mode==='gemini'&&(w.member.role!=='admin'||!prior?.geminiPreview||!prior.previewToken||!adultProfessional||!externalConsent))return;
+    const request=intakeRequest.current.begin();setParsing(true);setIntakeError('');setReviewedAiFields(false);
+    if(mode==='local'){setExtraction(null);resetIntakeConsent();}
+
     try {
-      const response=await fetch('/api/intake',{method:'POST',credentials:'same-origin',cache:'no-store',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({text:natural,workspaceId:w.id})});
+      const response=await fetch('/api/intake',{method:'POST',credentials:'same-origin',cache:'no-store',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({text:natural,workspaceId:w.id,mode,...(mode==='gemini'?{approvedPreview:prior?.geminiPreview,previewToken:prior?.previewToken,externalConfirmed:externalConsent,adultProfessionalConfirmed:adultProfessional}:{})})});
       const output=await response.json().catch(()=>null);
       if(!response.ok||!output)throw Error(output?.error||'Intake unavailable.');
-      if(request.isCurrent())setExtraction(output as IntakeSuggestion);
+      if(request.isCurrent()){setExtraction(output as IntakeSuggestion);resetIntakeConsent();}
     } catch (e) {
       if(request.isCurrent())setIntakeError(e instanceof Error ? e.message : 'Intake unavailable. Enter the details manually.');
     } finally {
@@ -838,7 +846,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
     }
   }
   function applySuggestions(){
-    if(!extraction)return;
+    if(!extraction||(extraction.source==='gemini'&&!reviewedAiFields))return;
     const item=extraction.category?.toLowerCase();
     if(item&&w.categories.includes(item))setCategory(current=>current||item);
     if(extraction.quantity!=null)setQuantity(current=>current||String(extraction.quantity));
@@ -856,10 +864,10 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
           <Sparkles size={13} aria-hidden="true" />
           Smart intake helper
         </p>
-        <p>Describe only the essential item, quantity, neighborhood and deadline in Urdu, Roman Urdu, or English. Do not include personal or medical details. AI checking, when available, receives only normalized fields, not your text.</p>
+        <p>Describe only the essential item, quantity, neighborhood and deadline in Urdu, Roman Urdu, or English. Do not include personal or medical details. Extraction is local by default. Restricted AI, if authorized, requires review of a minimized task-only preview and separate consent.</p>
         <Textarea
           aria-label="Describe aid request"
-          placeholder="e.g. Lyari mein 30 ration packs chahiye"
+          placeholder="e.g. Lyari mein bees ration packs chahiye"
           value={natural}
           onChange={(e) => editNatural(e.target.value)}
           maxLength={400}
@@ -872,13 +880,25 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
         {intakeError && <Banner tone="error" role="alert">{intakeError}</Banner>}
         {extraction && (
           <div className="mm-stack" role="status">
-            <p className="mm-field-hint">Source: {extraction.source === 'gemini' ? 'Gemini checked local evidence' : 'Local rules'}. {extraction.notice || ''}</p>
+            <p className="mm-field-hint">Source: {extraction.source === 'gemini' ? 'Restricted Gemini suggestion (requires review)' : 'Local rules'}. {extraction.notice || ''}</p>
             <p><strong>Review suggestions:</strong> {extraction.category||'Item needs clarification'} · {extraction.quantity??'Quantity needs clarification'} · {extraction.zone||'Neighborhood needs clarification'} · {extraction.deadline||'Time not confirmed'}</p>
             {extraction.missingFields?.length ? <p className="mm-field-hint">Clarify manually: {extraction.missingFields.join(', ')}.</p> : null}
             {extraction.deadline && <p className="mm-field-hint">Suggested time {extraction.deadline}; select the actual date manually.</p>}
             {w.pilot?.enabled&&extraction.zone&&<p className="mm-field-hint">Choose an approved hub in {extraction.zone} manually.</p>}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={applySuggestions}>Fill blank fields from suggestions</Button>
+            {extraction.ambiguousFields?.length ? <Banner tone="warn">Conflicting or ambiguous details: {extraction.ambiguousFields.join(', ')}. Check them manually.</Banner> : null}
+            {extraction.source==='gemini'&&<label className="mm-check-row"><input type="checkbox" checked={reviewedAiFields} onChange={e=>setReviewedAiFields(e.target.checked)}/> I personally checked these suggestions against the request.</label>}
+            <Button size="sm" variant="secondary" disabled={busy||parsing||(extraction.source==='gemini'&&!reviewedAiFields)} onClick={applySuggestions}>Fill blank fields from suggestions</Button>
             <p className="mm-field-hint">Existing fields are never overwritten. Verify every detail before submitting.</p>
+            {w.member.role==='admin'&&extraction.geminiPreview&&extraction.previewToken&&(
+              <div className="mm-stack">
+                <strong>Optional restricted AI extraction</strong>
+                <p className="mm-field-hint">Exact minimized task-only data that would be sent to Gemini. External processing is optional; you can enter missing fields manually. Remove anything private first.</p>
+                <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',margin:0}} data-testid="gemini-preview">{extraction.geminiPreview}</pre>
+                <label className="mm-check-row"><input type="checkbox" checked={adultProfessional} onChange={e=>setAdultProfessional(e.target.checked)}/> I am an adult, authorized professional coordinator, using this for the approved work purpose.</label>
+                <label className="mm-check-row"><input type="checkbox" checked={externalConsent} onChange={e=>setExternalConsent(e.target.checked)}/> I reviewed the exact preview, confirm it contains no personal or sensitive data, and consent to sending it to Gemini.</label>
+                <Button size="sm" variant="secondary" disabled={busy||parsing||!adultProfessional||!externalConsent} onClick={()=>void parse('gemini')}>Send reviewed preview to Gemini</Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -897,7 +917,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
             ...(neededBy ? { neededBy: new Date(neededBy).toISOString() } : {}),
           });
           if (ok) {
-            intakeRequest.current.cancel();setParsing(false);setIntakeError('');
+            intakeRequest.current.cancel();setParsing(false);setIntakeError('');resetIntakeConsent();
             setCategory('');
             setQuantity('');
             setZone('');

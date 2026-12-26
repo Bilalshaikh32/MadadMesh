@@ -141,3 +141,13 @@ Set `NETWORK_V2_ENABLED=1` only on an authorized isolated/staging Worker with mi
 - `GET /api/network/v2/workspaces/:id/records/:resource?filter=history&limit=25&cursor=...` supports requests, allocations, missions, providers, riders, pledges, intakes, events. Filter all/active/history; max 50; role authorization before keyset selection, cursor bound to actor/workspace/filter. Returns records, total, nextCursor. Existing CSV and aggregate meanings retained.
 - Existing guest donation, application, invitation, assisted reference, auth and reporting endpoints route by authoritative workspace mode in opt-in Worker.
 - No HTTP migration endpoint. See `docs/phase2-data-model-design.md` and `storage/normalized-migration.js` for isolated migration and rollback procedure. After normalized writes, old JSON cannot be safely re-enabled; freeze/forward-recover rather than lose data.
+
+## Phase 3 restricted intake candidate
+
+`POST /api/intake` defaults to local rule extraction for everyone, including verified coordinators. Urdu/Roman Urdu quantities include reviewed integer words/compositions. No raw descriptions returned.
+
+A verified MFA coordinator in an exact allowlisted account and authorized workspace may receive a `geminiPreview` and short-lived `previewToken` only when a meaningful grounded missing count can be proposed and the privacy preflight passes. Unknown words, private indicators, multiple quantities, and ambiguous requests block external extraction. Token binds actor, workspace, canonical preview and expiry.
+
+To opt in separately, POST `{text, workspaceId, mode:"gemini", approvedPreview, previewToken, adultProfessionalConfirmed:true, externalConfirmed:true}` with exact same-origin confirmation. The server repeats the privacy, eligibility, token and durable quota checks; sends only the canonical preview to Gemini; verifies strict four-key structured output against local evidence; and returns uncommitted suggestions marked `humanReviewRequired`. No model action performs allocation, approval, payment or request creation. Without all required gates, return local extraction or an explicit validation error; no external call. The legacy Node server is local-only.
+
+Feature is **off by default**. Operator must independently establish applicable Gemini paid project and permitted professional adult use, privacy/terms approval, and exact coordinator IDs before setting restricted gates. No real services were activated. See docs/phase3-intake-analysis.md.
