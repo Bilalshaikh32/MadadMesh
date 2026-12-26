@@ -12,3 +12,7 @@ dist/
 ui/dist/
 
 ui/.npm-cache/
+
+# Python test artifacts
+__pycache__/
+*.pyc

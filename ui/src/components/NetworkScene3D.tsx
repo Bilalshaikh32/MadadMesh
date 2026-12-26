@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import {createFrameScheduler} from './sceneScheduler.mjs';
 
 interface NodeDef {
   id: string;
@@ -152,6 +153,7 @@ function FallbackGraphic({ activeId, onSelect }: { activeId: string; onSelect: (
 export default function NetworkScene3D() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const invalidateRef=useRef<()=>void>(()=>{});
   const [canvasOk, setCanvasOk] = useState(true);
   const [selectedId, setSelectedId] = useState<string>('core');
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -176,6 +178,7 @@ export default function NetworkScene3D() {
 
   useEffect(() => {
     stateRef.current.selectedId = selectedId;
+    invalidateRef.current();
   }, [selectedId]);
 
   useEffect(() => {
@@ -195,16 +198,21 @@ export default function NetworkScene3D() {
       return;
     }
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        stateRef.current.visible = entry.isIntersecting;
-      },
-      { threshold: 0.05 },
-    );
-    observer.observe(wrap);
-
-    let raf = 0;
-    let lastTs = performance.now();
+    let lastTs=performance.now();
+    stateRef.current.visible=typeof IntersectionObserver==='undefined';
+    const isVisible=()=>stateRef.current.visible&&!document.hidden;
+    const scheduler=createFrameScheduler({request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id),draw:render,isVisible,isContinuous:()=>!paused&&!reducedMotion});
+    invalidateRef.current=scheduler.invalidate;
+    const onVisibility=()=>{lastTs=performance.now();scheduler.visibilityChanged();};
+    const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(([entry])=>{
+      stateRef.current.visible=entry.isIntersecting&&entry.intersectionRatio>=0.05;
+      onVisibility();
+    },{threshold:[0,0.05]});
+    observer?.observe(wrap);
+    const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(scheduler.invalidate);
+    resize?.observe(wrap);
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('resize',scheduler.invalidate);
 
     function drawCylinderPrism(
       node: NodeDef,
@@ -320,7 +328,7 @@ export default function NetworkScene3D() {
       lastTs = now;
 
       const s = stateRef.current;
-      const animate = !reducedMotion && !paused && s.visible;
+      const animate = !reducedMotion && !paused && isVisible();
       if (animate) {
         s.time += dt;
         if (!s.dragging) {
@@ -329,8 +337,8 @@ export default function NetworkScene3D() {
       }
 
       // Smooth damped orbit
-      s.yaw += (s.targetYaw - s.yaw) * 0.08;
-      s.pitch += (s.targetPitch - s.pitch) * 0.08;
+      if(animate){s.yaw+=(s.targetYaw-s.yaw)*0.08;s.pitch+=(s.targetPitch-s.pitch)*0.08;}
+      else{s.yaw=s.targetYaw;s.pitch=s.targetPitch;}
 
       const rect = wrap.getBoundingClientRect();
       const width = Math.max(280, Math.round(rect.width));
@@ -432,13 +440,14 @@ export default function NetworkScene3D() {
         ),
       );
 
-      raf = requestAnimationFrame(render);
     }
 
-    raf = requestAnimationFrame(render);
+    scheduler.invalidate();
     return () => {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
+      scheduler.dispose();invalidateRef.current=()=>{};
+      observer?.disconnect();resize?.disconnect();
+      document.removeEventListener('visibilitychange',onVisibility);
+      window.removeEventListener('resize',scheduler.invalidate);
     };
   }, [reducedMotion, paused]);
 
@@ -470,6 +479,7 @@ export default function NetworkScene3D() {
             onClick={() => {
               stateRef.current.targetYaw = 0.42;
               stateRef.current.targetPitch = 0.48;
+              invalidateRef.current();
             }}
           >
             <RotateCcw size={13} />
@@ -508,13 +518,16 @@ export default function NetworkScene3D() {
             s.targetPitch = Math.max(0.22, Math.min(0.95, s.targetPitch + dy * 0.006));
             s.lastX = e.clientX;
             s.lastY = e.clientY;
+            invalidateRef.current();
           } else {
-            s.hoveredId = hitTest(e.clientX, e.clientY);
+            const hover=hitTest(e.clientX,e.clientY);
+            if(hover!==s.hoveredId){s.hoveredId=hover;invalidateRef.current();}
             if (canvasRef.current) {
               canvasRef.current.style.cursor = s.hoveredId ? 'pointer' : 'grab';
             }
           }
         }}
+        onPointerLeave={()=>{stateRef.current.hoveredId='';invalidateRef.current();}}
         onPointerUp={() => {
           stateRef.current.dragging = false;
         }}

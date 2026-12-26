@@ -73,6 +73,7 @@ export type PilotData = {
   intakes: Intake[];
   workerAuthorized: boolean;
   workers?: string[];
+  readiness?:{asOf:string;strictEnabled:boolean;approvedHubs:number;verifiedProviders:number;providersWithSafeStock:number;availableRiders:number;citizenMembers:number;openIncidents:number;overdueReservations:number;overdueOffers:number;legacyOffers:number;fieldReadiness:string;softwareSignalsSatisfied:boolean};
 };
 type Member = { id: string; role: string; displayName?: string; name?: string };
 
@@ -174,6 +175,17 @@ export default function PilotSafeguardsView({
 
   return (
     <div className="mm-stack">
+      {admin&&d.readiness&&<Card title="Controlled pilot readiness" subtitle="Actual workspace records only. These software indicators do not certify organizations, stock, consent, or field operations.">
+        <Banner tone={d.readiness.softwareSignalsSatisfied?'info':'warn'}>{d.readiness.softwareSignalsSatisfied?'Minimum software signals present; field sign-off is still required.':'Operational signals need attention before a field pilot.'}</Banner>
+        <div className="mm-stack">
+          <p>Strict safeguards: <strong>{d.readiness.strictEnabled?'enabled':'not enabled'}</strong></p>
+          <p>Approved public hubs: <strong>{d.readiness.approvedHubs}</strong> · Reviewed active providers: <strong>{d.readiness.verifiedProviders}</strong></p>
+          <p>Providers with fresh safe allocatable stock: <strong>{d.readiness.providersWithSafeStock}</strong> · Available riders: <strong>{d.readiness.availableRiders}</strong></p>
+          <p>Citizen members: <strong>{d.readiness.citizenMembers}</strong> · Open incidents: <strong>{d.readiness.openIncidents}</strong></p>
+          <p>Overdue reservations: <strong>{d.readiness.overdueReservations}</strong> · Overdue rider offers: <strong>{d.readiness.overdueOffers}</strong> · Legacy offers requiring review: <strong>{d.readiness.legacyOffers}</strong></p>
+        </div>
+        <p className="mm-field-hint">Field sign-off remains independent: named partner and hub authorization, physical stock inspection, rider briefing, participant consent, privacy/retention, incident escalation and tested recovery. Do not use unpaid pledges as a funding guarantee.</p>
+      </Card>}
       <Card
         title="Pilot safeguards"
         icon={<ShieldCheck size={19} aria-hidden="true" />}

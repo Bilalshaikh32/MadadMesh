@@ -4,13 +4,15 @@ export type Member={id:string;role:Role;entityId:string|null};
 export type Provider={id:string;name:string;zone:string;active?:boolean;retiredAt?:string;approved?:boolean;stock?:Record<string,number>;available?:Record<string,number>;safeAvailable?:Record<string,number>;stockFreshness?:Record<string,StockFreshness>};
 export type Rider={id:string;name:string;zone:string;active?:boolean;available?:boolean;availabilityUpdatedAt?:string;retiredAt?:string};
 export type RequestItem={id:string;category:string;quantity:number;zone:string;hubId?:string;publicHub:string;description?:string;neededBy?:string|null;status:string;mine:boolean;allocated:number;delivered:number;deadlineStatus?:DeadlineStatus};
-export type Allocation={id:string;requestId:string;providerId:string;category:string;qty:number;status:string};
-export type Mission={quantity?:number;scheduledPickupAt?:string;pickupScheduleEnforced?:boolean;rescheduledAt?:string;assignmentChangedAt?:string;incidentStatus?:string|null;handoffRequired?:boolean;id:string;requestId:string;riderId:string|null;allocationIds:string[];status:string;deliveryFeePkr:number;receiptPending:boolean;canIssueCode:boolean};
+export type ResponseStatus='closed'|'pending'|'overdue'|'review-required';
+export type ResponseOffer={respondBy?:string;responseStatus?:ResponseStatus;expiredAt?:string;offerExpiredAt?:string};
+export type Allocation=ResponseOffer&{id:string;requestId:string;providerId:string;category:string;qty:number;status:string};
+export type Mission=ResponseOffer&{quantity?:number;scheduledPickupAt?:string;pickupScheduleEnforced?:boolean;rescheduledAt?:string;assignmentChangedAt?:string;incidentStatus?:string|null;handoffRequired?:boolean;id:string;requestId:string;riderId:string|null;allocationIds:string[];status:string;deliveryFeePkr:number;receiptPending:boolean;canIssueCode:boolean};
 export type Pledge={id:string;missionId:string;amountPkr:number;status:string;disposition?:string;partialReceiptQty?:number};
 export type SponsorshipOption={missionId:string;category:string;zone:string;quantity:number;deliveryFeePkr:number;pledgedPkr:number};
 export type CategoryMetric={category:string;requested:number;allocated:number;delivered:number;available:number;reportedAvailable?:number;blockedAvailable?:number;originalRequested?:number;cancelledOutstanding?:number};
 export type Impact={partialReceipts?:number;requests:number;cancelledRequests:number;verifiedDeliveries:number;deliveryFeesQuotedPkr:number;sponsorshipPledgedPkr:number;partialCommitmentReviewPkr?:number;paymentProcessing:false;categories:CategoryMetric[]};
-export type EventItem={id:string;time:string;actorRole:Role|'guest-recipient';action:string;reference:string};
+export type EventItem={id:string;time:string;actorRole:Role|'guest-recipient'|'system';action:string;reference:string};
 export type DeadlineStatus='overdue'|'due-soon'|'scheduled'|'not-set'|'closed';
 export type StockFreshness={status:'fresh'|'stale'|'unknown'|'unreported';lastConfirmedAt:string|null};
 export type RadarMetric={category:string;activeRequests:number;unmatched:number;outstanding:number;freshAvailable:number;unconfirmedAvailable:number;reportedAvailable?:number;blockedAvailable?:number;blockedCommitmentQty?:number;overdue:number;dueSoon:number};
@@ -20,9 +22,9 @@ export type RadarAction={requestId:string;zone:string;category:string;quantity:n
 export type RadarStockAlert={providerId:string;providerName:string;zone:string;category:string;status:StockFreshness['status'];lastConfirmedAt:string|null;reportedOnHand:number;reportedAvailable:number;freshUsable?:number;blockedAvailable?:number;committedQty?:number;blockedCommitmentQty?:number;reason?:string|null};
 export type NeedRadar={asOf:string;freshnessHours:number;deadlineSoonHours:number;summary:{openRequests:number;unmatchedRequests:number;overdueRequests:number;dueSoonRequests:number;unconfirmedListings:number;withoutDeadline:number};categories:RadarCategory[];zones:RadarZone[];actions:RadarAction[];stockAlerts:RadarStockAlert[]};
 export type DonationIntent={id:string;allocations:{category:string;amountPkr:number}[];amountPkr:number;contact:string|null;status:string;createdAt:string};
-export type Workspace={pilot?:PilotData;donationIntents?:DonationIntent[];id:string;name:string;member:Member;members:Member[];providers:Provider[];riders:Rider[];requests:RequestItem[];allocations:Allocation[];missions:Mission[];pledges:Pledge[];sponsorshipOptions:SponsorshipOption[];events:EventItem[];impact:Impact|null;radar:NeedRadar|null;categories:string[];zones:string[]};
+export type Workspace={slaPolicy?:{providerMinutes:number;riderMinutes:number};pilot?:PilotData;donationIntents?:DonationIntent[];id:string;name:string;member:Member;members:Member[];providers:Provider[];riders:Rider[];requests:RequestItem[];allocations:Allocation[];missions:Mission[];pledges:Pledge[];sponsorshipOptions:SponsorshipOption[];events:EventItem[];impact:Impact|null;radar:NeedRadar|null;categories:string[];zones:string[]};
 export type Summary={id:string;name:string;role:Role};
-export type Result={claimReference?:string;claimExpiresAt?:string;notificationStatus?:string;blockedAllocationIds?:string[];releasedAllocationIds?:string[];receiptQuantity?:number;residualQty?:number;requestRemainingQty?:number;partial?:boolean;id?:string;inviteCode?:string;deliveryCode?:string;expiresAt?:string;remaining?:number;deliveredQty?:number};
+export type Result={reservationsExpired?:number;offersExpired?:number;rematched?:number;claimReference?:string;claimExpiresAt?:string;notificationStatus?:string;blockedAllocationIds?:string[];releasedAllocationIds?:string[];receiptQuantity?:number;residualQty?:number;requestRemainingQty?:number;partial?:boolean;id?:string;inviteCode?:string;deliveryCode?:string;expiresAt?:string;remaining?:number;deliveredQty?:number};
 export type Snapshot={revision:number;workspace:Workspace;result?:Result};
 export type NetworkStatus={ready:boolean;authenticated:boolean;mode:'live'|'local-development';verificationConfigured:boolean;apiVersion:number};
 export type Intake={category:string|null;quantity:number|null;zone:string|null;deadline:string|null;description:string|null;source:string;missing?:string[]};
@@ -35,9 +37,28 @@ export async function api<T>(path:string,body?:unknown):Promise<T>{
 }
 export const base='/api/network/workspaces';
 export const status=()=>api<NetworkStatus>('/api/network/status');
-export const list=(scope?:'admin'|'participant')=>api<{workspaces:Summary[]}>(base+(scope?'?scope='+scope:''));
+export const list=async(scope?:'admin'|'participant')=>({workspaces:await collectPages<Summary>(base+(scope?'?scope='+scope:''),'workspaces')});
 export const get=(id:string,scope?:'admin'|'participant')=>api<Snapshot>(base+'/'+encodeURIComponent(id)+(scope?'?scope='+scope:''));
 export const create=(name:string,adminSetupCode:string)=>api<Snapshot>(base,{name,adminSetupCode});
 export const join=(id:string,inviteCode:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id)+'/join',{inviteCode});
 export const action=(snapshot:Snapshot,name:string,payload:Record<string,unknown>)=>api<Snapshot>(base+'/'+encodeURIComponent(snapshot.workspace.id)+'/actions',{revision:snapshot.revision,commandId:crypto.randomUUID(),action:name,payload});
 export const intake=(text:string)=>api<Intake>('/api/intake',{text});
+
+// Follow bounded keyset pages rather than silently dropping networks after 50.
+// This pilot directory deliberately stops with an explicit error after 1,000
+// entries; the server supports cursor pages for future search / virtual lists.
+export async function collectPages<T>(path:string,key:'workspaces'|'applications',signal?:AbortSignal):Promise<T[]>{
+ const rows:T[]=[];let cursor:string|null=null;const seen=new Set<string>();
+ for(let page=0;page<20;page++){
+  const url=path+(cursor?(path.includes('?')?'&':'?')+'cursor='+encodeURIComponent(cursor):'');
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal});
+  let data:any;try{data=await response.json()}catch{throw new ApiError('The directory returned an unexpected response.',response.status)}
+  if(!response.ok)throw new ApiError(data.error||'Directory unavailable.',response.status);
+  if(!Array.isArray(data[key]))throw new ApiError('Invalid directory response.',502);
+  rows.push(...data[key] as T[]);
+  if(!data.nextCursor)return rows;
+  if(typeof data.nextCursor!=='string'||seen.has(data.nextCursor))throw new ApiError('Invalid directory pagination.',502);
+  cursor=data.nextCursor;seen.add(data.nextCursor);
+ }
+ throw new ApiError('This directory exceeds the pilot browsing limit. Ask the coordinator to narrow the network.',503);
+}

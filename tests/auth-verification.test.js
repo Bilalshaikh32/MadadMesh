@@ -18,7 +18,7 @@ async function fixture(t,{mailer,requireVerified=true,publicOrigin=origin}={}){
 }
 const getCookie=response=>response.headers.get('Set-Cookie')?.split(';')[0];
 const tokenFrom=message=>message.text.match(/#token=([a-f0-9]{64})/)?.[1];
-async function registered(send,emailAddress=email){const reg=await send('register',{email:emailAddress,password,consent:true});assert.equal(reg.status,201,await reg.clone().text());return reg}
+async function registered(send,emailAddress=email){const reg=await send('register',{email:emailAddress,password,consent:true});assert.equal(reg.status,202,await reg.clone().text());assert.equal(getCookie(reg),undefined);return await send('login',{email:emailAddress,password})}
 test('verification token is hashed, account-bound, expiring and consumed once; verifying clears old sessions',async t=>{
  const f=await fixture(t);if(!f)return;const {db,send,mail}=f;
  try{
@@ -57,8 +57,8 @@ test('reset validates expiry, revokes old sessions and credentials, verifies pos
 test('mail requests are generic, failures remove undelivered links, mandatory verification cannot register without configured mail',async t=>{
  const f=await fixture(t,{mailer:async()=>{throw Object.assign(Error('provider unavailable'),{mailOutcome:'definitive'})}});if(!f)return;
  try{
-  const reg=await f.send('register',{email,password,consent:true});assert.equal(reg.status,503);
-  assert.match((await reg.json()).error,/Account created/);
+  const reg=await f.send('register',{email,password,consent:true});assert.equal(reg.status,202);
+  assert.equal((await reg.json()).registrationPending,true);
   assert.equal(f.db.prepare('SELECT COUNT(*) count FROM app_accounts').get().count,1);
   assert.equal(f.db.prepare('SELECT COUNT(*) count FROM app_auth_tokens').get().count,0);
   const a=await f.send('resend',{email}),b=await f.send('resend',{email:'not-there@example.test'});
@@ -75,14 +75,25 @@ test('ambiguous provider timeout retains verification and reset links that may a
  const f=await fixture(t,{mailer:async message=>{delivered.push(message);throw new DOMException('Provider response lost','TimeoutError')}});if(!f)return;
  try{
   const reg=await f.send('register',{email,password,consent:true});
-  assert.equal(reg.status,201,await reg.clone().text());
-  const cookie=getCookie(reg),data=await reg.json();
-  assert.equal(data.verificationRequired,true);assert.equal(data.verificationDelivery,'uncertain');
+  assert.equal(reg.status,202,await reg.clone().text());
+  const login=await f.send('login',{email,password}),cookie=getCookie(login),data=await login.json();
+  assert.equal(data.verificationRequired,true);
   assert.equal(f.db.prepare("SELECT COUNT(*) count FROM app_auth_tokens WHERE purpose='verify'").get().count,1);
   const verify=await f.send('verify',{token:tokenFrom(delivered[0])},cookie);assert.equal(verify.status,200);
   assert.equal((await f.send('forgot',{email})).status,200);
   assert.equal(f.db.prepare("SELECT COUNT(*) count FROM app_auth_tokens WHERE purpose='reset'").get().count,1);
   assert.equal((await f.send('reset',{token:tokenFrom(delivered.at(-1)),password:nextPassword})).status,200);
   assert.equal((await f.send('login',{email,password:nextPassword})).status,200);
+ }finally{f.db.close()}
+});
+test('verified signup is non-enumerating: existing and new emails return identical generic status, body and no cookie',async t=>{
+ const f=await fixture(t);if(!f)return;
+ try{
+  let first=await f.send('register',{email,password,consent:true});assert.equal(first.status,202);
+  let repeated=await f.send('register',{email,password,consent:true});
+  let other=await f.send('register',{email:'new@example.test',password,consent:true});
+  for(const response of [first,repeated,other]){assert.equal(response.status,202);assert.equal(getCookie(response),undefined)}
+  const body=await first.json();assert.deepEqual(await repeated.json(),body);assert.deepEqual(await other.json(),body);
+  assert.equal(f.mail.length,2);assert.equal(f.db.prepare('SELECT COUNT(*) count FROM app_accounts').get().count,2);
  }finally{f.db.close()}
 });

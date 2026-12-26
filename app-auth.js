@@ -1,4 +1,5 @@
 import {MailTransportError,mailOutcomeOf} from './mail-service.js';
+import {D1MfaStore,mfaStart,mfaConfirm,mfaVerify} from './app-mfa.js';
 // Site-native email/password accounts. The hosting platform's trusted identity
 // remains separate for existing coordinator accounts. Never infer a role here.
 const AUTH_COOKIE='__Host-mm_session';
@@ -64,9 +65,13 @@ export class D1AppAuthStore{
  }
 }
 const authPublicAccount=a=>a?{id:'email:'+a.id,email:a.email,emailVerified:a.verified_at!=null}:null;
-export async function appAuthIdentity(request,store){
+export async function appAuthIdentity(request,store,{mfaEnabled=false}={}){
  const token=authCookieToken(request);if(!token||!store)return null;
- try{return authPublicAccount(await store.session(await authHash(token),authNow()))}catch{return null}
+ try{
+  const hash=await authHash(token),now=authNow(),account=authPublicAccount(await store.session(hash,now));
+  if(account&&mfaEnabled)account.mfa=await new D1MfaStore(store.db).status(account.id.slice(6),hash,now);
+  return account;
+ }catch{return null}
 }
 function authOrigin(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash?u.origin:null}catch{return null}
@@ -84,21 +89,40 @@ async function authLink(store,account,purpose,now,mailer,origin){
   return 'accepted';
  }catch(e){if(mailOutcomeOf(e)==='definitive'){await store.removeToken(hash).catch(()=>{});throw e}return 'uncertain'}
 }
-export async function handleAppAuth(request,{store,pepper,requireVerified=false,mailer,publicOrigin}={}){
+export async function handleAppAuth(request,{store,pepper,requireVerified=false,mailer,publicOrigin,waitUntil,mfaEnabled=false}={}){
  const url=new URL(request.url),path=url.pathname,method=request.method,ready=!!store&&typeof pepper==='string'&&pepper.length>=32;
  const origin=authOrigin(publicOrigin),mailConfigured=typeof mailer==='function'&&!!origin;
- const sessionResult=a=>({authenticated:!!a,account:a,verificationRequired:!!(requireVerified&&a&&!a.emailVerified),verificationEnforced:!!requireVerified,mailConfigured});
- if(path==='/api/auth/session'&&method==='GET'){const a=ready?await appAuthIdentity(request,store):null;return authJSON({ready,...sessionResult(a)})}
+ const sessionResult=a=>({authenticated:!!a,account:a,mfaEnabled,verificationRequired:!!(requireVerified&&a&&!a.emailVerified),verificationEnforced:!!requireVerified,mailConfigured});
+ if(path==='/api/auth/session'&&method==='GET'){const a=ready?await appAuthIdentity(request,store,{mfaEnabled}):null;return authJSON({ready,...sessionResult(a)})}
  if(!ready)return authJSON({error:'Account service is temporarily unavailable.'},503);
  if(method!=='POST')return authJSON({error:'Method not allowed.'},405);
  if(request.headers.get('Origin')!==url.origin)return authJSON({error:'Cross-origin request rejected.'},403);
  try{
   if(path==='/api/auth/logout'){const token=authCookieToken(request);if(token)await store.endSession(await authHash(token));return authJSON({ok:true},200,authCookie('',0))}
-  if(!['/api/auth/register','/api/auth/login','/api/auth/verify','/api/auth/resend','/api/auth/forgot','/api/auth/reset'].includes(path))return authJSON({error:'Not found.'},404);
+  if(!['/api/auth/register','/api/auth/login','/api/auth/verify','/api/auth/resend','/api/auth/forgot','/api/auth/reset','/api/auth/mfa/start','/api/auth/mfa/confirm','/api/auth/mfa/verify'].includes(path))return authJSON({error:'Not found.'},404);
   let input;try{input=await authInput(request)}catch{return authJSON({error:'Invalid request.'},400)}
   const now=authNow(),bucket=Math.floor(now/900),ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const ipKey=await authHmac('ip|'+ip,pepper);
   if(await store.hit('global',bucket)>1500||await store.hit('ip:'+ipKey,bucket)>120)return authJSON({error:'Too many attempts. Wait 15 minutes.'},429);
+  if(path.startsWith('/api/auth/mfa/')){
+   if(!mfaEnabled)return authJSON({error:'Not found.'},404);
+   const token=authCookieToken(request),a=await appAuthIdentity(request,store,{mfaEnabled:true});
+   if(!a?.emailVerified||!token)return authJSON({error:'Sign in with a verified email first.'},401);
+   const id=a.id.slice(6),session=await authHash(token),mfa=new D1MfaStore(store.db);
+   if(await store.hit('mfa:'+await authHmac('mfa-account|'+id,pepper),bucket)>10)return authJSON({error:'Too many security attempts. Wait 15 minutes.'},429);
+   if(path.endsWith('/start')){
+    const current=await store.account(a.email);
+    if(!current||!authPasswordValid(input.password)||!authEqual(current.password_hash,await authPasswordHash(input.password,current.salt,pepper)))return authJSON({error:'Incorrect password.'},403);
+    const data=await mfaStart(mfa,id,session,pepper,now);
+    return data?authJSON(data):authJSON({error:'Verify your existing authenticator or recovery code before replacing it.'},403);
+   }
+   if(path.endsWith('/confirm')){
+    const data=await mfaConfirm(mfa,id,session,pepper,input.code,now);
+    return data?authJSON(data):authJSON({error:'Invalid or expired authenticator enrollment. Try again.'},400);
+   }
+   const ok=await mfaVerify(mfa,id,session,pepper,input.code,now);
+   return ok?authJSON({ok:true,expiresAt:(await mfa.status(id,session,now)).expiresAt}):authJSON({error:'Invalid, expired or already used security code.'},400);
+  }
   if(path==='/api/auth/verify'||path==='/api/auth/reset'){
    if(!authTokenValid(input.token))return authJSON({error:'Invalid or expired link.'},400);
    const hash=await authHash(input.token);
@@ -125,7 +149,7 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
    const account=await store.account(email);
    if(account&&(path.endsWith('/forgot')||account.verified_at==null)){
     // Generic response never exposes registration state or mail delivery errors.
-    await authLink(store,account,path.endsWith('/forgot')?'reset':'verify',now,mailer,origin).catch(()=>{});
+    const delivery=authLink(store,account,path.endsWith('/forgot')?'reset':'verify',now,mailer,origin).catch(()=>{});if(typeof waitUntil==='function')waitUntil(delivery);else await delivery;
    }
    return authJSON(authGenericMail);
   }
@@ -136,6 +160,17 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
   let account=await store.account(email),verificationDelivery;
   if(registration){
    const salt=authRandom(24),password_hash=await authPasswordHash(password,salt,pepper);
+   if(requireVerified){
+    // Verified production registration never reveals account existence, creates
+    // a session, or reports transport outcomes to an unauthenticated caller.
+    const candidate={id:crypto.randomUUID(),email,salt,password_hash,created_at:now,verified_at:null};
+    const created=await store.createAccount(candidate);
+    if(created){
+     const delivery=authLink(store,candidate,'verify',now,mailer,origin).catch(()=>{});
+     if(typeof waitUntil==='function')waitUntil(delivery);else await delivery;
+    }
+    return authJSON({ok:true,registrationPending:true,message:'If registration is available for this address, check your email. Sign in before opening the verification link, or request account recovery.'},202);
+   }
    if(account)return authJSON({error:'Unable to create this account. Sign in or recover access.'},409);
    account={id:crypto.randomUUID(),email,salt,password_hash,created_at:now,verified_at:null};
    if(!await store.createAccount(account))return authJSON({error:'Unable to create this account. Sign in or recover access.'},409);
@@ -150,7 +185,9 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
   const old=authCookieToken(request);if(old)await store.endSession(await authHash(old));
   const token=authRandom(32);
   if(!await store.addSession(await authHash(token),account.id,now+AUTH_TTL,account.password_hash))return authJSON({error:'Credentials changed. Sign in again.'},409);
-  if(Math.random()<0.02)await store.cleanup(now).catch(()=>{});
-  return authJSON({...sessionResult(authPublicAccount(account)),...(verificationDelivery?{verificationDelivery}:{})},registration?201:200,authCookie(token,AUTH_TTL));
+  if(Math.random()<0.02){await store.cleanup(now).catch(()=>{});if(mfaEnabled)await new D1MfaStore(store.db).cleanup(now).catch(()=>{});}
+  const publicAccount=authPublicAccount(account);
+  if(mfaEnabled)publicAccount.mfa=await new D1MfaStore(store.db).status(account.id,await authHash(token),now);
+  return authJSON({...sessionResult(publicAccount),...(verificationDelivery?{verificationDelivery}:{})},registration?201:200,authCookie(token,AUTH_TTL));
  }catch{return authJSON({error:'Account service is temporarily unavailable.'},503)}
 }

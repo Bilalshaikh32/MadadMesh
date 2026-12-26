@@ -1,6 +1,6 @@
 {
   "name": "madadmesh-live-ui",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

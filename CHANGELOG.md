@@ -115,3 +115,14 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - Antigravity redesigned public and all role interfaces integrated with actual backend contracts; local optimized illustrative imagery, accessible mobile drawer, no third-party fonts, CSP, strict browser POST origins and React-only hosted packaging.
 - Local verification: 127 automated tests; TypeScript/Vite production build; Worker assembly & syntax; isolated browser guest contribution, actual account login, coordinator inbox, Radar, missions and pilot controls. No production data was modified during development.
 - Still required before broad rollout: independent field verification and incident response, scheduler/maintenance secret and backups, admin MFA/recovery and stronger account enumeration defenses, load/pagination work, wider accessibility and automated browser coverage. Pledges are not payments.
+
+## 0.9.2 (development candidate; not published)
+
+- Configurable provider/rider offer response windows, protected timeout recovery and coordinator action queue. Legacy offers are reviewed manually.
+- Bounded CAS maintenance includes SLA recovery; native Worker scheduled handler added. Production scheduling and backup policy still require verified configuration.
+- Public read-only release fingerprint for comparing deployed Worker with a tested build artifact.
+- Last verified published build: CodeStorm demo (package 0.9.1, hosting version 15; GitHub main merge 6bd28863de51). PR #11 was titled 0.9.2, but that title was not a build version.
+- Verified signup responses do not enumerate accounts; mandatory coordinator TOTP MFA, encrypted factors, single-use recovery codes, replay protection, scoped 30-minute proof, no password-reset bypass, secure replacement.
+- CI adds isolated HTTPS browser workflow and donation retry regression; local compiled-Worker API workflow and regression tests verify actual synthetic database state. Browser execution requires available Chromium.
+- Visibility-aware 3D frame scheduling, immutable keyset directory pages, bounded client traversal, aggregate maintenance heartbeat, simulated concurrency and SQLite restore tests.
+- Coordinator-only controlled-pilot operational signals and blank real-world pilot checklist. No partner, actual field delivery or payment assertion. See docs/security-rollout.md and docs/controlled-field-pilot.md.
