@@ -1590,3 +1590,21 @@ summary:focus-visible,
     grid-template-columns: 1fr;
   }
 }
+.mm-assisted-ticket { display:grid; gap:.75rem; margin-block:1rem; }
+.mm-ticket-print { border:1px solid var(--line); padding:1rem; overflow-wrap:anywhere; }
+.mm-ticket-print img { display:block; max-width:100%; height:auto; margin-inline:auto; }
+.mm-dialog:has(.mm-assisted-ticket){max-height:90dvh;overflow:auto}
+@media print {
+ body:has(.mm-ticket-print) #root, body:has(.mm-ticket-print) .mm-dialog-overlay, body:has(.mm-ticket-print) .mm-dialog > :not(.mm-assisted-ticket),body:has(.mm-ticket-print) .mm-assisted-ticket > :not(.mm-ticket-print){display:none!important}
+ body:has(.mm-ticket-print) .mm-dialog {position:static!important;transform:none!important;max-height:none!important;width:100%!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ body:has(.mm-ticket-print) .mm-ticket-print {color:#000!important;background:white!important;break-inside:avoid}
+}
+.mm-language-bar {display:flex;justify-content:flex-end;align-items:center;gap:.45rem;padding:.35rem clamp(.6rem,3vw,1.5rem);background:var(--bg-cream,#f4f2eb);color:var(--ink,#122332);font-size:.8rem;border-bottom:1px solid var(--line,#d2d5d1);}
+.mm-language-bar button {border:1px solid #9caeb0;background:#fff;color:#162a3d;border-radius:4px;padding:.3rem .65rem;font-weight:650;cursor:pointer;min-height:30px;}
+.mm-language-bar button[aria-pressed="true"] {background:#163a42;color:white;border-color:#163a42;}
+[dir="rtl"] body {font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;line-height:1.75;}
+[dir="rtl"] .mm-breadcrumb-sep {transform:scaleX(-1)}
+[dir="rtl"] input[type=email],[dir="rtl"] input[type=password],[dir="rtl"] input[type=number],[dir="rtl"] input[type=datetime-local],[dir="rtl"] input[type=url],[dir="rtl"] code,[dir="rtl"] .mono {direction:ltr;unicode-bidi:isolate;text-align:start}
+[dir="rtl"] .mm-secret-code {direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+[dir="rtl"] .mm-sidebar {border-inline-end:1px solid var(--line)}
+@media print {.mm-language-bar{display:none!important}}

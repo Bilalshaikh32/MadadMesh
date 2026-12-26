@@ -28,10 +28,10 @@ export type Result={reservationsExpired?:number;offersExpired?:number;rematched?
 export type Snapshot={revision:number;workspace:Workspace;result?:Result};
 export type NetworkStatus={ready:boolean;authenticated:boolean;mode:'live'|'local-development';verificationConfigured:boolean;apiVersion:number};
 export type Intake={category:string|null;quantity:number|null;zone:string|null;deadline:string|null;description:string|null;source:string;missing?:string[]};
-export class ApiError extends Error{constructor(message:string,public status:number,public revision?:number,public attemptsRemaining?:number){super(message)}}
+export class ApiError extends Error{constructor(message:string,public status:number,public revision?:number,public attemptsRemaining?:number,public uncertain=false){super(message)}}
 export async function api<T>(path:string,body?:unknown):Promise<T>{
-  const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  let data: any;try{data=await response.json()}catch{throw new ApiError('The server returned an unexpected response.',response.status)}
+  const response=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  let data: any;try{data=await response.json()}catch{throw new ApiError('The server returned an unexpected response.',response.status,undefined,undefined,true)}
   if(!response.ok)throw new ApiError(data.error||'Request failed.',response.status,data.revision,data.attemptsRemaining);
   return data as T;
 }
@@ -41,9 +41,11 @@ export const list=async(scope?:'admin'|'participant')=>({workspaces:await collec
 export const get=(id:string,scope?:'admin'|'participant')=>api<Snapshot>(base+'/'+encodeURIComponent(id)+(scope?'?scope='+scope:''));
 export const create=(name:string,adminSetupCode:string)=>api<Snapshot>(base,{name,adminSetupCode});
 export const join=(id:string,inviteCode:string)=>api<Snapshot>(base+'/'+encodeURIComponent(id)+'/join',{inviteCode});
-export function action(snapshot:Snapshot,name:string,payload:Record<string,unknown>){
+export type PreparedCommand={path:string;body:Record<string,unknown>;id:string;action:string;workspaceId:string;memberId:string;preparedAt:number};
+export function prepareAction(snapshot:Snapshot,name:string,payload:Record<string,unknown>):PreparedCommand{
  const w=snapshot.workspace,commandId=crypto.randomUUID();
- if(w.apiVersion!==2)return api<Snapshot>(base+'/'+encodeURIComponent(w.id)+'/actions',{revision:snapshot.revision,commandId,action:name,payload});
+ const meta={id:commandId,action:name,workspaceId:w.id,memberId:w.member.id,preparedAt:Date.now()};
+ if(w.apiVersion!==2)return {...meta,path:base+'/'+encodeURIComponent(w.id)+'/actions',body:{revision:snapshot.revision,commandId,action:name,payload:structuredClone(payload)}};
  const expectedVersions:Record<string,number>={config:w.configVersion??0};
  const ids=new Set(Object.values(payload).filter((x):x is string=>typeof x==='string'));
  if(w.member.entityId)ids.add(w.member.entityId);
@@ -51,8 +53,11 @@ export function action(snapshot:Snapshot,name:string,payload:Record<string,unkno
  for(const [key,version] of Object.entries(w.versions||{})){
   try{const [,id]=JSON.parse(key);if(ids.has(id))expectedVersions[key]=version;}catch{/* invalid version keys ignored */}
  }
- return api<Snapshot>('/api/network/v2/workspaces/'+encodeURIComponent(w.id)+'/actions',{commandId,action:name,payload,expectedVersions});
+ return {...meta,path:'/api/network/v2/workspaces/'+encodeURIComponent(w.id)+'/actions',body:{commandId,action:name,payload:structuredClone(payload),expectedVersions}};
 }
+export const sendCommand=(command:PreparedCommand)=>api<Snapshot>(command.path,command.body);
+export const action=(snapshot:Snapshot,name:string,payload:Record<string,unknown>)=>sendCommand(prepareAction(snapshot,name,payload));
+export const commandStatus=(workspaceId:string,id:string)=>api<{outcome:'unknown'|'recorded'|'committed'|'rejected';secretNotReplayable:boolean}>(base+'/'+encodeURIComponent(workspaceId)+'/command-status/'+encodeURIComponent(id));
 export const trackingCommand=(workspaceId:string,name:string,payload:Record<string,unknown>)=>api<Snapshot>('/api/network/v2/workspaces/'+encodeURIComponent(workspaceId)+'/actions',{commandId:crypto.randomUUID(),action:name,payload,expectedVersions:{}});
 export type HistoryRecord={id:string;version:number;status?:string;name?:string;category?:string;quantity?:number;qty?:number;amountPkr?:number;action?:string;createdAt?:string;time?:string;zone?:string};
 export const recordPage=(workspaceId:string,resource:string,cursor?:string|null)=>api<{records:HistoryRecord[];total:number;nextCursor:string|null}>('/api/network/v2/workspaces/'+encodeURIComponent(workspaceId)+'/records/'+encodeURIComponent(resource)+'?filter=history&limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
@@ -66,7 +71,7 @@ export async function collectPages<T>(path:string,key:'workspaces'|'applications
  for(let page=0;page<20;page++){
   const url=path+(cursor?(path.includes('?')?'&':'?')+'cursor='+encodeURIComponent(cursor):'');
   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal});
-  let data:any;try{data=await response.json()}catch{throw new ApiError('The directory returned an unexpected response.',response.status)}
+  let data:any;try{data=await response.json()}catch{throw new ApiError('The directory returned an unexpected response.',response.status,undefined,undefined,true)}
   if(!response.ok)throw new ApiError(data.error||'Directory unavailable.',response.status);
   if(!Array.isArray(data[key]))throw new ApiError('Invalid directory response.',502);
   rows.push(...data[key] as T[]);

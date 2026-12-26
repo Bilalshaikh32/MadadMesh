@@ -1,5 +1,5 @@
+import {t,useLocale,tm} from "../i18n/index";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
-import { motion } from 'motion/react';
 import {
   Activity,
   ArrowRight,
@@ -144,6 +144,7 @@ const applyURL = (role: Role, id?: string) =>
   `/login?${new URLSearchParams({ role, mode: 'register', ...(id ? { workspace: id } : {}) })}`;
 
 export default function PublicSite() {
+  useLocale();
   const [networks, setNetworks] = useState<PublicNetwork[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const params = new URLSearchParams(location.search);
@@ -157,6 +158,11 @@ export default function PublicSite() {
   const [receipt, setReceipt] = useState<ContributionReceipt | null>(null);
   const [error, setError] = useState('');
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [compact,setCompact]=useState(()=>matchMedia('(max-width: 760px)').matches);
+  const [scene,setScene]=useState(false);
+  useEffect(()=>{const media=matchMedia('(max-width: 760px)');const change=()=>setCompact(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change)},[]);
+  useEffect(()=>{const reveal=(hash=location.hash)=>{const id=hash.slice(1);const section=document.getElementById(id);const details=section?.querySelector('details.pub-compact');if(details instanceof HTMLDetailsElement)details.open=true;};const hashchange=()=>reveal();const clicked=(e:MouseEvent)=>{const target=e.target instanceof Element?e.target.closest('a[href^="#"]'):null;if(target)reveal(target.getAttribute('href')||'')};reveal();window.addEventListener('hashchange',hashchange);document.addEventListener('click',clicked);return()=>{window.removeEventListener('hashchange',hashchange);document.removeEventListener('click',clicked)}},[]);
+
   const [pending,setPending]=useState<PendingContribution|null>(null);
   const pendingRef=useRef<PendingContribution|null>(null),savingRef=useRef(false),selectedRef=useRef(requestedWorkspace);
   const [showAbandon,setShowAbandon]=useState(false);
@@ -232,37 +238,31 @@ export default function PublicSite() {
  }
   return (
     <div className="pub-page">
-      <a className="mm-skip" href="#pub-main">
-        Skip to main content
-      </a>
+      <a className="mm-skip" href="#pub-main">{t("Skip to main content")+" "}</a>
 
       <header className="pub-header">
         <div className="pub-wrap pub-nav-row">
-          <a href="/" className="pub-brand" aria-label="MadadMesh home">
+          <a href="/" className="pub-brand" aria-label={t("MadadMesh home")}>
             <BrandMark size={38} />
             <span className="pub-brand-text">
               <strong>
                 Madad<span>Mesh</span>
               </strong>
-              <small>Civic Aid Coordination</small>
+              <small>{t("Civic Aid Coordination")}</small>
             </span>
           </a>
 
-          <nav className="pub-nav-links" aria-label="Primary">
-            <a href="#workflow">How it works</a>
-            <a href="#categories">Essentials</a>
-            <a href="#activity">Public activity</a>
-            <a href="#participate">Participate</a>
-            <a href="#contribute">Contribution intent</a>
+          <nav className="pub-nav-links" aria-label={t("Primary")}>
+            <a href="#workflow">{t("How it works")}</a>
+            <a href="#categories">{t("Essentials")}</a>
+            <a href="#activity">{t("Public activity")}</a>
+            <a href="#participate">{t("Participate")}</a>
+            <a href="#contribute">{t("Contribution intent")}</a>
           </nav>
 
           <div className="pub-nav-actions">
-            <a className="mm-btn mm-btn--secondary pub-nav-desktop-cta" href="/assisted">
-              Assisted aid
-            </a>
-            <a className="mm-btn mm-btn--ink pub-nav-desktop-cta" href="/login">
-              Sign in / Register
-              <ArrowUpRight size={15} aria-hidden="true" />
+            <a className="mm-btn mm-btn--secondary pub-nav-desktop-cta" href="/assisted">{t("Assisted aid")+" "}</a>
+            <a className="mm-btn mm-btn--ink pub-nav-desktop-cta" href="/login">{t("Sign in / Register")+" "}<ArrowUpRight size={15} aria-hidden="true" />
             </a>
             <button
               type="button"
@@ -272,7 +272,7 @@ export default function PublicSite() {
               onClick={() => setMobileMenu((v) => !v)}
             >
               {mobileMenu ? <X size={16} /> : <Menu size={16} />}
-              <span>{mobileMenu ? 'Close' : 'Menu'}</span>
+              <span>{mobileMenu ? t("Close") : t("Menu")}</span>
             </button>
           </div>
         </div>
@@ -280,18 +280,16 @@ export default function PublicSite() {
         <nav
           id="pub-mobile-nav"
           className={`pub-mobile-drawer ${mobileMenu ? 'pub-mobile-drawer--open' : ''}`}
-          aria-label="Mobile navigation"
+          aria-label={t("Mobile navigation")}
         >
-          <a href="#workflow" onClick={() => setMobileMenu(false)}>How it works</a>
-          <a href="#categories" onClick={() => setMobileMenu(false)}>Essential categories</a>
-          <a href="#activity" onClick={() => setMobileMenu(false)}>Public activity</a>
-          <a href="#participate" onClick={() => setMobileMenu(false)}>Participate</a>
-          <a href="#contribute" onClick={() => setMobileMenu(false)}>Contribution intent</a>
-          <a href="/assisted" onClick={() => setMobileMenu(false)}>Assisted aid lookup</a>
+          <a href="#workflow" onClick={() => setMobileMenu(false)}>{t("How it works")}</a>
+          <a href="#categories" onClick={() => setMobileMenu(false)}>{t("Essential categories")}</a>
+          <a href="#activity" onClick={() => setMobileMenu(false)}>{t("Public activity")}</a>
+          <a href="#participate" onClick={() => setMobileMenu(false)}>{t("Participate")}</a>
+          <a href="#contribute" onClick={() => setMobileMenu(false)}>{t("Contribution intent")}</a>
+          <a href="/assisted" onClick={() => setMobileMenu(false)}>{t("Assisted aid lookup")}</a>
           <div style={{ paddingTop: '0.75rem' }}>
-            <a className="mm-btn mm-btn--ink mm-btn--full" href="/login">
-              Sign in / Register
-              <ArrowUpRight size={16} aria-hidden="true" />
+            <a className="mm-btn mm-btn--ink mm-btn--full" href="/login">{t("Sign in / Register")+" "}<ArrowUpRight size={16} aria-hidden="true" />
             </a>
           </div>
         </nav>
@@ -302,12 +300,10 @@ export default function PublicSite() {
           <section className="pub-apply-banner">
             <div className="pub-wrap pub-apply-banner-inner">
               <div>
-                <strong>Continue your {requestedRole.role} application</strong>
-                <p>Use the coordinator’s link to register for review. Access requires coordinator approval.</p>
+                <strong>{t("Continue your")+" "}{requestedRole.role}{t("application")}</strong>
+                <p>{t("Use the coordinator’s link to register for review. Access requires coordinator approval.")}</p>
               </div>
-              <a className="mm-btn mm-btn--primary" href={applyURL(requestedRole.role, requestedWorkspace)}>
-                Continue application
-                <ArrowUpRight size={15} />
+              <a className="mm-btn mm-btn--primary" href={applyURL(requestedRole.role, requestedWorkspace)}>{t("Continue application")+" "}<ArrowUpRight size={15} />
               </a>
             </div>
           </section>
@@ -316,68 +312,42 @@ export default function PublicSite() {
         {/* HERO */}
         <section className="pub-hero">
           <div className="pub-wrap pub-hero-grid">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            >
+            <div>
               <div className="pub-hero-kicker">
                 <span className="pub-hero-kicker-dot" aria-hidden="true" />
-                <span>CodeStorm Karachi · Early Controlled Pilot</span>
+                <span>{t("CodeStorm Karachi · Early Controlled Pilot")}</span>
               </div>
-              <h1>
-                Aid coordination built for <em>accountable</em> delivery.
-              </h1>
-              <p className="pub-hero-lead">
-                MadadMesh connects household needs, physically confirmed provider inventory, local delivery
-                riders, and receipt-verified handoffs inside one disciplined community network.
-              </p>
+              <h1>{t("Aid coordination built for")+" "}<em>{t("accountable")}</em>{t("delivery.")+" "}</h1>
+              <p className="pub-hero-lead">{t("MadadMesh connects household needs, physically confirmed provider inventory, local delivery riders, and receipt-verified handoffs inside one disciplined community network.")+" "}</p>
               <div className="pub-hero-ctas">
-                <a className="mm-btn mm-btn--light mm-btn--lg" href={applyURL('citizen', selected)}>
-                  Request essential aid
-                  <ArrowUpRight size={17} aria-hidden="true" />
+                <a className="mm-btn mm-btn--light mm-btn--lg" href={applyURL('citizen', selected)}>{t("Request essential aid")+" "}<ArrowUpRight size={17} aria-hidden="true" />
                 </a>
-                <a className="mm-btn mm-btn--ghost-dark mm-btn--lg" href="#workflow">
-                  See how it works
-                  <ArrowRight size={17} aria-hidden="true" />
+                <a className="mm-btn mm-btn--ghost-dark mm-btn--lg" href="#workflow">{t("See how it works")+" "}<ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
+              <div className="pub-quick-links"><a href="/assisted">{t("Assisted aid lookup")}</a><a href="/login">{t("Sign in / Register")}</a><a href="#contribute">{t("Contribution intent")}</a></div>
               <div className="pub-hero-meta">
                 <span>
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  Privacy-preserving public hubs
-                </span>
+                  <ShieldCheck size={16} aria-hidden="true" />{t("Privacy-preserving public hubs")+" "}</span>
                 <span>
-                  <Lock size={16} aria-hidden="true" />
-                  Role-authorized access
-                </span>
+                  <Lock size={16} aria-hidden="true" />{t("Role-authorized access")+" "}</span>
                 <span>
-                  <Activity size={16} aria-hidden="true" />
-                  Zero invented impact
-                </span>
+                  <Activity size={16} aria-hidden="true" />{t("Zero invented impact")+" "}</span>
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <Suspense
+            <div className="pub-optional-scene">
+              {scene?<Suspense
                 fallback={
                   <div className="mm3d-shell" style={{ padding: '1rem', minHeight: 420, display: 'grid', placeItems: 'center' }}>
-                    <span className="mono" style={{ fontSize: '0.75rem', color: '#b8c7d2' }}>
-                      Loading interactive network model…
-                    </span>
+                    <span className="mono" style={{ fontSize: '0.75rem', color: '#b8c7d2' }}>{t("Loading interactive network model…")+" "}</span>
                   </div>
                 }
               >
                 <NetworkScene3D />
-              </Suspense>
-              <p className="mm3d-caption">
-                Abstract 3D workflow diagram showing how coordination stages connect. Not a live GPS map.
-              </p>
-            </motion.div>
+              </Suspense>:<div className="pub-static-workflow"><strong>{t("Request → Match → Deliver → Confirm")}</strong><p>{t("See how aid moves through an approved network.")}</p><button type="button" className="mm-btn mm-btn--ghost-dark" onClick={()=>setScene(true)}>{t("Explore interactive workflow")}</button></div>}
+              <p className="mm3d-caption">{t("Abstract 3D workflow diagram showing how coordination stages connect. Not a live GPS map.")+" "}</p>
+            </div>
           </div>
         </section>
 
@@ -386,64 +356,58 @@ export default function PublicSite() {
           <div className="pub-wrap pub-principles-grid">
             <div className="pub-principle">
               <PackageCheck size={19} aria-hidden="true" />
-              <span>24-hour stock confirmation</span>
+              <span>{t("24-hour stock confirmation")}</span>
             </div>
             <div className="pub-principle">
               <MapPin size={19} aria-hidden="true" />
-              <span>Approved public handoff hubs</span>
+              <span>{t("Approved public handoff hubs")}</span>
             </div>
             <div className="pub-principle">
               <ShieldCheck size={19} aria-hidden="true" />
-              <span>Quantity-bound receipt codes</span>
+              <span>{t("Quantity-bound receipt codes")}</span>
             </div>
             <div className="pub-principle">
               <Activity size={19} aria-hidden="true" />
-              <span>Aggregate-only public reporting</span>
+              <span>{t("Aggregate-only public reporting")}</span>
             </div>
           </div>
         </div>
 
         {/* 01 / WORKFLOW + EDITORIAL PHOTOGRAPHY */}
         <section id="workflow" className="pub-section">
+          <details className="pub-compact" open={!compact}><summary>{t("How it works")}</summary>
           <div className="pub-wrap">
             <div className="pub-section-head">
               <div>
                 <p className="pub-eyebrow">
                   <span className="mono">01 /</span>
-                  <span>Coordination Workflow</span>
+                  <span>{t("Coordination Workflow")}</span>
                 </p>
-                <h2>From submitted need to verified receipt.</h2>
+                <h2>{t("From submitted need to verified receipt.")}</h2>
               </div>
-              <p>
-                MadadMesh is not a donation listing board. Every stage records explicit participant action so
-                coordinators know what is reserved, collected, confirmed, or still short.
-              </p>
+              <p>{t("MadadMesh is not a donation listing board. Every stage records explicit participant action so coordinators know what is reserved, collected, confirmed, or still short.")+" "}</p>
             </div>
 
             <div className="pub-photo-grid">
               <figure className="pub-figure pub-figure-hero">
                 <img
                   src="/assets/hero-coordination.jpg"
-                  alt="Sunlit community courtyard prepared with neatly organized unmarked ration parcels, water containers, and a coordination table"
+                  alt={t("Sunlit community courtyard prepared with neatly organized unmarked ration parcels, water containers, and a coordination table")}
                   width={1376}
                   height={768}
-                  loading="eager"
+                  loading="lazy"
                 />
-                <figcaption>
-                  Illustrative design photograph: calm community coordination courtyard setting. Not an active MadadMesh distribution site.
-                </figcaption>
+                <figcaption>{t("Illustrative design photograph: calm community coordination courtyard setting. Not an active MadadMesh distribution site.")+" "}</figcaption>
               </figure>
               <figure className="pub-figure pub-figure-side">
                 <img
                   src="/assets/supply-preparation.jpg"
-                  alt="Community volunteers neatly organizing unmarked ration boxes and folded wool blankets on clean shelving"
+                  alt={t("Community volunteers neatly organizing unmarked ration boxes and folded wool blankets on clean shelving")}
                   width={1200}
                   height={900}
                   loading="lazy"
                 />
-                <figcaption>
-                  Illustrative design photograph: preparing supplies and confirming actual counts. Not a real MadadMesh operation.
-                </figcaption>
+                <figcaption>{t("Illustrative design photograph: preparing supplies and confirming actual counts. Not a real MadadMesh operation.")+" "}</figcaption>
               </figure>
             </div>
 
@@ -454,60 +418,58 @@ export default function PublicSite() {
                     <span className="pub-step-num">{num}</span>
                     <Icon size={20} className="pub-step-icon" aria-hidden="true" />
                   </div>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
+                  <h3>{t(title)}</h3>
+                  <p>{t(description)}</p>
                 </article>
               ))}
             </div>
           </div>
+        </details>
         </section>
 
         {/* 02 / ESSENTIAL CATEGORIES */}
         <section id="categories" className="pub-section pub-section--cream">
+          <details className="pub-compact" open={!compact}><summary>{t("Essential categories")}</summary>
           <div className="pub-wrap">
             <div className="pub-section-head">
               <div>
                 <p className="pub-eyebrow">
                   <span className="mono">02 /</span>
-                  <span>Essential Categories</span>
+                  <span>{t("Essential Categories")}</span>
                 </p>
-                <h2>Clear units. Never added together.</h2>
+                <h2>{t("Clear units. Never added together.")}</h2>
               </div>
-              <p>
-                Ration packs, water containers, hygiene kits, blankets, and school kits are tracked strictly in
-                their own units so shortage reports stay honest and actionable.
-              </p>
+              <p>{t("Ration packs, water containers, hygiene kits, blankets, and school kits are tracked strictly in their own units so shortage reports stay honest and actionable.")+" "}</p>
             </div>
 
             <div className="pub-cat-list">
               {categories.map((c) => (
                 <div className="pub-cat-item" key={c.name}>
                   <span className="pub-cat-tag">
-                    {c.group === 'essential' ? 'Essential item' : 'Support intent'}
+                    {c.group === 'essential' ? t("Essential item") : t("Support intent")}
                   </span>
-                  <strong>{c.label}</strong>
-                  <span>{c.description}</span>
+                  <strong>{t(c.label)}</strong>
+                  <span>{t(c.description)}</span>
                 </div>
               ))}
             </div>
           </div>
+        </details>
         </section>
 
         {/* 03 / PUBLIC AGGREGATE ACTIVITY */}
         <section id="activity" className="pub-section">
+          <details className="pub-compact" open={!compact}><summary>{t("Public activity")}</summary>
           <div className="pub-wrap">
             <div className="pub-section-head">
               <div>
                 <p className="pub-eyebrow">
                   <span className="mono">03 /</span>
-                  <span>Public Aggregate Activity</span>
+                  <span>{t("Public Aggregate Activity")}</span>
                 </p>
-                <h2>Real workspace records only.</h2>
+                <h2>{t("Real workspace records only.")}</h2>
               </div>
-              <p>
-                Figures below come directly from participating networks that choose to publish aggregate
-                totals. Zero fabricated beneficiaries, partners, or success percentages are shown.
-              </p>
+              <p>{t("Figures below come directly from participating networks that choose to publish aggregate totals. Zero fabricated beneficiaries, partners, or success percentages are shown.")+" "}</p>
             </div>
 
             {state === 'loading' ? (
@@ -518,34 +480,27 @@ export default function PublicSite() {
                 </div>
               </div>
             ) : state === 'error' ? (
-              <Banner tone="warn" title="Public activity is temporarily unavailable" role="status">
-                We do not display cached or unverified figures. Please check back later.
-              </Banner>
+              <Banner tone="warn" title={t("Public activity is temporarily unavailable")} role="status">{t("We do not display cached or unverified figures. Please check back later.")+" "}</Banner>
             ) : networks.length === 0 ? (
               <div className="pub-impact-empty" role="status">
                 <div>
-                  <StatusBadge value="early pilot" tone="info" label="Controlled pilot" />
-                  <h3 style={{ marginTop: '0.75rem' }}>Awaiting published network activity</h3>
-                  <p>
-                    No participating coordinator workspace has published aggregate figures yet. Once real
-                    participants join and publish their network, verified counts will appear here automatically.
-                  </p>
+                  <StatusBadge value="early pilot" tone="info" label={t("Controlled pilot")} />
+                  <h3 style={{ marginTop: '0.75rem' }}>{t("Awaiting published network activity")}</h3>
+                  <p>{t("No participating coordinator workspace has published aggregate figures yet. Once real participants join and publish their network, verified counts will appear here automatically.")+" "}</p>
                 </div>
-                <a className="mm-btn mm-btn--secondary" href="/login">
-                  Join or sign in
-                  <ArrowUpRight size={15} />
+                <a className="mm-btn mm-btn--secondary" href="/login">{t("Join or sign in")+" "}<ArrowUpRight size={15} />
                 </a>
               </div>
             ) : (
               <div className="mm-stack">
                 <div style={{ maxWidth: 420 }}>
-                  <Field label="Participating network">
+                  <Field label={t("Participating network")}>
                     <select
                       className="mm-select"
                       value={selected}
                       onChange={(e) => chooseNetwork(e.target.value)} disabled={formLocked}
                     >
-                      <option value="">Choose a participating network</option>
+                      <option value="">{t("Choose a participating network")}</option>
                       {networks.map((x) => (
                         <option value={x.id} key={x.id}>
                           {x.name}
@@ -559,22 +514,22 @@ export default function PublicSite() {
                   <>
                     <div className="mm-stat-strip mm-stat-strip--3">
                       <StatTile
-                        label="Recorded aid requests"
+                        label={t("Recorded aid requests")}
                         value={network.impact.requests.toLocaleString()}
                         icon={<HandHeart size={15} />}
-                        note="Submitted in this workspace"
+                        note={t("Submitted in this workspace")}
                       />
                       <StatTile
-                        label="Receipt-verified deliveries"
+                        label={t("Receipt-verified deliveries")}
                         value={network.impact.verifiedDeliveries.toLocaleString()}
                         icon={<ClipboardCheck size={15} />}
-                        note="Confirmed by recipient code"
+                        note={t("Confirmed by recipient code")}
                       />
                       <StatTile
-                        label="Active item categories"
+                        label={t("Active item categories")}
                         value={network.impact.categories.filter((c) => c.delivered > 0).length}
                         icon={<Box size={15} />}
-                        note="With recorded handoffs"
+                        note={t("With recorded handoffs")}
                       />
                     </div>
 
@@ -582,8 +537,8 @@ export default function PublicSite() {
                       <table className="mm-table">
                         <thead>
                           <tr>
-                            <th>Essential category</th>
-                            <th className="mm-num">Units recorded delivered</th>
+                            <th>{t("Essential category")}</th>
+                            <th className="mm-num">{t("Units recorded delivered")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -603,86 +558,74 @@ export default function PublicSite() {
               </div>
             )}
           </div>
+        </details>
         </section>
 
         {/* 04 / TRUST, PRIVACY & ACCOUNTABILITY */}
         <section className="pub-section pub-section--surface">
+          <details className="pub-compact" open={!compact}><summary>{t("Trust & Boundaries")}</summary>
           <div className="pub-wrap">
             <div className="pub-editorial-split">
               <figure className="pub-figure">
                 <img
                   src="/assets/civic-hub-architecture.jpg"
-                  alt="Calm sandstone civic courtyard colonnade with a parked delivery motorbike carrying an unmarked steel cargo box"
+                  alt={t("Calm sandstone civic courtyard colonnade with a parked delivery motorbike carrying an unmarked steel cargo box")}
                   width={1200}
                   height={800}
                   loading="lazy"
                 />
-                <figcaption>
-                  Illustrative design photograph: non-residential public handoff concept, not a registered MadadMesh hub.
-                </figcaption>
+                <figcaption>{t("Illustrative design photograph: non-residential public handoff concept, not a registered MadadMesh hub.")+" "}</figcaption>
               </figure>
 
               <div className="pub-editorial-copy">
                 <p className="pub-eyebrow">
                   <span className="mono">04 /</span>
-                  <span>Trust & Boundaries</span>
+                  <span>{t("Trust & Boundaries")}</span>
                 </p>
-                <h3>Designed for dignity, privacy, and honest limits.</h3>
-                <p>
-                  This public release is a controlled-pilot prototype. It protects participant records by
-                  default and clearly distinguishes software workflow states from external certification.
-                </p>
+                <h3>{t("Designed for dignity, privacy, and honest limits.")}</h3>
+                <p>{t("This public release is a controlled-pilot prototype. It protects participant records by default and clearly distinguishes software workflow states from external certification.")+" "}</p>
                 <ul className="pub-trust-list">
                   <li>
                     <CheckCircle2 size={18} aria-hidden="true" />
                     <span>
-                      <strong>No private home addresses or IDs:</strong> Handoffs use approved public hubs.
-                    </span>
+                      <strong>{t("No private home addresses or IDs:")}</strong>{t("Handoffs use approved public hubs.")+" "}</span>
                   </li>
                   <li>
                     <CheckCircle2 size={18} aria-hidden="true" />
                     <span>
-                      <strong>Email verification ≠ identity approval:</strong> Coordinators independently review
-                      every participant role before access is granted.
-                    </span>
+                      <strong>{t("Email verification ≠ identity approval:")}</strong>{t("Coordinators independently review every participant role before access is granted.")+" "}</span>
                   </li>
                   <li>
                     <CheckCircle2 size={18} aria-hidden="true" />
                     <span>
-                      <strong>Optional, expiring rider GPS:</strong> No continuous background tracking, route
-                      history, or invented arrival estimates.
-                    </span>
+                      <strong>{t("Optional, expiring rider GPS:")}</strong>{t("No continuous background tracking, route history, or invented arrival estimates.")+" "}</span>
                   </li>
                   <li>
                     <CheckCircle2 size={18} aria-hidden="true" />
                     <span>
-                      <strong>No automated funds transfer:</strong> Pledges and contribution intents record
-                      voluntary commitments only—never payments.
-                    </span>
+                      <strong>{t("No automated funds transfer:")}</strong>{t("Pledges and contribution intents record voluntary commitments only—never payments.")+" "}</span>
                   </li>
                 </ul>
               </div>
             </div>
           </div>
+        </details>
         </section>
 
         {/* 05 / PARTICIPANT ROLE ENTRY POINTS */}
         <section id="participate" className="pub-section">
+          <details className="pub-compact" open={!compact}><summary>{t("Participate")}</summary>
           <div className="pub-wrap">
             <div className="pub-section-head">
               <div>
                 <p className="pub-eyebrow">
                   <span className="mono">05 /</span>
-                  <span>Get Involved</span>
+                  <span>{t("Get Involved")}</span>
                 </p>
-                <h2>Choose how you contribute to the network.</h2>
+                <h2>{t("Choose how you contribute to the network.")}</h2>
               </div>
-              <p>
-                Each role has its own focused workspace authorized by the server. Holding a printed assisted-aid
-                reference?{' '}
-                <a href="/assisted" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                  Track your request without an account
-                </a>
+              <p>{t("Each role has its own focused workspace authorized by the server. Holding a printed assisted-aid reference?")}{' '}
+                <a href="/assisted" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>{t("Track your request without an account")+" "}</a>
                 .
               </p>
             </div>
@@ -693,12 +636,12 @@ export default function PublicSite() {
                   <div className="pub-role-icon">
                     <Icon size={21} aria-hidden="true" />
                   </div>
-                  <p className="pub-role-kicker">{kicker}</p>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
+                  <p className="pub-role-kicker">{t(kicker)}</p>
+                  <h3>{t(title)}</h3>
+                  <p>{t(description)}</p>
                   <div className="pub-role-foot">
                     <a className="mm-btn mm-btn--secondary mm-btn--sm" href={applyURL(role, selected)}>
-                      {cta}
+                      {t(cta)}
                       <ArrowUpRight size={14} aria-hidden="true" />
                     </a>
                   </div>
@@ -709,78 +652,62 @@ export default function PublicSite() {
                 <div className="pub-role-icon">
                   <Users size={21} aria-hidden="true" />
                 </div>
-                <p className="pub-role-kicker">Community leaders</p>
-                <h3>Coordinate a network</h3>
-                <p>
-                  Manage applications, approve provider evidence, oversee live Need Radar shortages, dispatch
-                  riders, and reconcile delivery incidents.
-                </p>
+                <p className="pub-role-kicker">{t("Community leaders")}</p>
+                <h3>{t("Coordinate a network")}</h3>
+                <p>{t("Manage applications, approve provider evidence, oversee live Need Radar shortages, dispatch riders, and reconcile delivery incidents.")+" "}</p>
                 <div className="pub-role-foot">
-                  <a className="mm-btn mm-btn--ink mm-btn--sm" href="/admin">
-                    Coordinator entrance
-                    <ArrowUpRight size={14} aria-hidden="true" />
+                  <a className="mm-btn mm-btn--ink mm-btn--sm" href="/admin">{t("Coordinator entrance")+" "}<ArrowUpRight size={14} aria-hidden="true" />
                   </a>
                 </div>
               </article>
             </div>
           </div>
+        </details>
         </section>
 
         {/* 06 / GUEST CONTRIBUTION INTENTION */}
         <section id="contribute" className="pub-section pub-section--cream">
+          <details className="pub-compact" open={!compact}><summary>{t("Contribution intent")}</summary>
           <div className="pub-wrap pub-give-grid">
             <div className="mm-stack">
               <div>
                 <p className="pub-eyebrow">
                   <span className="mono">06 /</span>
-                  <span>Guest Contribution Intention</span>
+                  <span>{t("Guest Contribution Intention")}</span>
                 </p>
-                <h2>Signal how you’d like to support essential work.</h2>
+                <h2>{t("Signal how you’d like to support essential work.")}</h2>
               </div>
-              <p style={{ color: 'var(--ink-secondary)', margin: 0, lineHeight: 1.65 }}>
-                Record an unpaid contribution intention toward one or more categories for a participating
-                network. Coordinators review intentions privately inside the admin inbox.
-              </p>
+              <p style={{ color: 'var(--ink-secondary)', margin: 0, lineHeight: 1.65 }}>{t("Record an unpaid contribution intention toward one or more categories for a participating network. Coordinators review intentions privately inside the admin inbox.")+" "}</p>
 
-              <Banner tone="warn" title="No payment gateway is connected">
-                Submitting this form does not transfer funds, create a charge, or generate a tax/payment
-                receipt. Never enter card numbers or bank account details.
-              </Banner>
+              <Banner tone="warn" title={t("No payment gateway is connected")}>{t("Submitting this form does not transfer funds, create a charge, or generate a tax/payment receipt. Never enter card numbers or bank account details.")+" "}</Banner>
 
-              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)', margin: 0 }}>
-                Looking to commit toward specific mission delivery quotes?{' '}
+              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)', margin: 0 }}>{t("Looking to commit toward specific mission delivery quotes?")}{' '}
                 <a
                   href={applyURL('sponsor', selected)}
                   style={{ textDecoration: 'underline', textUnderlineOffset: 3, fontWeight: 650 }}
-                >
-                  Apply as a sponsor
-                </a>
+                >{t("Apply as a sponsor")+" "}</a>
                 .
               </p>
 
               <figure className="pub-figure">
                 <img
                   src="/assets/community-handoff.jpg"
-                  alt="Community coordinator and delivery partner exchanging a calm handoff confirmation inside a sunlit courtyard archway"
+                  alt={t("Community coordinator and delivery partner exchanging a calm handoff confirmation inside a sunlit courtyard archway")}
                   width={1200}
                   height={900}
                   loading="lazy"
                 />
-                <figcaption>
-                  Illustrative design photograph: dignified neighborhood handoff concept, not a recorded delivery.
-                </figcaption>
+                <figcaption>{t("Illustrative design photograph: dignified neighborhood handoff concept, not a recorded delivery.")+" "}</figcaption>
               </figure>
             </div>
 
             <form className="pub-give-form" onSubmit={contribute}>
               <div>
-                <h3>Plan a contribution intention</h3>
-                <p style={{ margin: '0.3rem 0 0', fontSize: 'var(--text-sm)', color: 'var(--ink-muted)' }}>
-                  Enter whole PKR amounts between 1 and 1,000,000 total.
-                </p>
+                <h3>{t("Plan a contribution intention")}</h3>
+                <p style={{ margin: '0.3rem 0 0', fontSize: 'var(--text-sm)', color: 'var(--ink-muted)' }}>{t("Enter whole PKR amounts between 1 and 1,000,000 total.")+" "}</p>
               </div>
 
-              <Field label="Participating network">
+              <Field label={t("Participating network")}>
                 <select
                   className="mm-select"
                   required
@@ -789,7 +716,7 @@ export default function PublicSite() {
                   disabled={formLocked || !networks.length}
                 >
                   <option value="" disabled>
-                    {state === 'loading' ? 'Loading networks…' : 'Choose a network'}
+                    {state === 'loading' ? t("Loading networks…") : t("Choose a network")}
                   </option>
                   {networks.map((x) => (
                     <option value={x.id} key={x.id}>
@@ -800,18 +727,15 @@ export default function PublicSite() {
               </Field>
 
               {!networks.length && state === 'ready' && (
-                <Banner tone="info">
-                  Public contribution intentions open once a coordinator publishes their network. You can still
-                  register for a participant role above.
-                </Banner>
+                <Banner tone="info">{t("Public contribution intentions open once a coordinator publishes their network. You can still register for a participant role above.")+" "}</Banner>
               )}
 
               <div>
                 {categories.map((c) => (
                   <label className="pub-amount-row" key={c.name}>
                     <span>
-                      <strong>{c.label}</strong>
-                      <small>{c.description}</small>
+                      <strong>{t(c.label)}</strong>
+                      <small>{t(c.description)}</small>
                     </span>
                     <span className="pub-amount-box">
                       <span>PKR</span>
@@ -821,7 +745,7 @@ export default function PublicSite() {
                         min={0}
                         max={1000000}
                         step={1}
-                        aria-label={`PKR amount for ${c.label}`}
+                        aria-label={tm("PKR amount for {0}",[t(c.label)])}
                         value={allocations[c.name] ?? ''}
                         placeholder="0"
                         onChange={(e) =>
@@ -835,12 +759,12 @@ export default function PublicSite() {
               </div>
 
               <div className="pub-total-bar">
-                <span style={{ fontSize: 'var(--text-sm)' }}>Intended contribution (unpaid)</span>
+                <span style={{ fontSize: 'var(--text-sm)' }}>{t("Intended contribution (unpaid)")}</span>
                 <strong>{formatMoney(amount)}</strong>
               </div>
 
               <Field
-                label="Email address (optional)"
+                label={t("Email address (optional)")}
                 hint="Shared only with the selected network’s coordinator. Cleared on close or after the retention period."
               >
                 <Input
@@ -861,10 +785,7 @@ export default function PublicSite() {
                   onChange={(e) => setConsent(e.target.checked)}
                   disabled={formLocked}
                 />
-                <span>
-                  I understand this is a contribution intention, not a payment, and consent to the coordinator
-                  receiving these details.
-                </span>
+                <span>{t("I understand this is a contribution intention, not a payment, and consent to the coordinator receiving these details.")+" "}</span>
               </label>
 
               <button
@@ -872,7 +793,7 @@ export default function PublicSite() {
                 className="mm-btn mm-btn--primary mm-btn--lg mm-btn--full"
                 disabled={saving||(!pending&&(!selected||!consent||amount<1||amount>1000000))}
               >
-                {saving ? 'Recording intention…' : pending ? 'Retry same contribution' : 'Submit contribution intention'}
+                {saving ? t("Recording intention…") : pending ? t("Retry same contribution") : t("Submit contribution intention")}
                 <ArrowUpRight size={17} aria-hidden="true" />
               </button>
 
@@ -882,44 +803,38 @@ export default function PublicSite() {
                 </Banner>
               )}
 
-              {pending&&!saving&&<Banner tone="warn" title={`Pending confirmation for ${pending.networkName}`}>
-                The original amount and network are locked so a retry cannot create a different intention.
-                {showAbandon?<div className="mm-stack"><p>The first attempt may already have been recorded. Starting another intention will create a new reference. No money was transferred.</p><button type="button" className="mm-btn mm-btn--secondary" onClick={discardUncertain}>Discard pending attempt and start new</button><button type="button" className="mm-btn mm-btn--secondary" onClick={()=>setShowAbandon(false)}>Keep pending attempt</button></div>:<button type="button" className="mm-btn mm-btn--secondary mm-btn--sm" onClick={()=>setShowAbandon(true)}>Start a different intention</button>}
+              {pending&&!saving&&<Banner tone="warn" title={tm("Pending confirmation for {0}",[pending.networkName])}>{t("The original amount and network are locked so a retry cannot create a different intention.")+" "}{showAbandon?<div className="mm-stack"><p>{t("The first attempt may already have been recorded. Starting another intention will create a new reference. No money was transferred.")}</p><button type="button" className="mm-btn mm-btn--secondary" onClick={discardUncertain}>{t("Discard pending attempt and start new")}</button><button type="button" className="mm-btn mm-btn--secondary" onClick={()=>setShowAbandon(false)}>{t("Keep pending attempt")}</button></div>:<button type="button" className="mm-btn mm-btn--secondary mm-btn--sm" onClick={()=>setShowAbandon(true)}>{t("Start a different intention")}</button>}
               </Banner>}
               {receipt&&receipt.networkId===selected&&(
-                <Banner tone="good" title={`Contribution intent recorded for ${receipt.networkName}.`} role="status">
-                  {formatMoney(receipt.amountPkr)} intended. No money was transferred. Reference: {receipt.id}
+                <Banner tone="good" title={tm("Contribution intent recorded for {0}.",[receipt.networkName])} role="status">
+                  {formatMoney(receipt.amountPkr)}{t("intended. No money was transferred. Reference:")+" "}{receipt.id}
                 </Banner>
               )}
             </form>
           </div>
+        </details>
         </section>
 
         {/* CLOSING CTA */}
         <section className="pub-section">
+          <details className="pub-compact" open={!compact}><summary>{t("Ready to participate")}</summary>
           <div className="pub-wrap">
             <div className="pub-cta-band">
               <div>
                 <p className="pub-eyebrow" style={{ color: 'var(--teal-on-dark)' }}>
-                  <span>Ready to participate</span>
+                  <span>{t("Ready to participate")}</span>
                 </p>
-                <h2>Calm coordination, built for real neighborhoods.</h2>
-                <p>
-                  Sign in with a verified email to apply for a community role, or open the assisted-aid lookup
-                  if you received a private printed reference.
-                </p>
+                <h2>{t("Calm coordination, built for real neighborhoods.")}</h2>
+                <p>{t("Sign in with a verified email to apply for a community role, or open the assisted-aid lookup if you received a private printed reference.")+" "}</p>
               </div>
               <div className="mm-actions">
-                <a className="mm-btn mm-btn--light mm-btn--lg" href="/login">
-                  Open portal
-                  <ArrowUpRight size={17} aria-hidden="true" />
+                <a className="mm-btn mm-btn--light mm-btn--lg" href="/login">{t("Open portal")+" "}<ArrowUpRight size={17} aria-hidden="true" />
                 </a>
-                <a className="mm-btn mm-btn--ghost-dark mm-btn--lg" href="/assisted">
-                  Assisted lookup
-                </a>
+                <a className="mm-btn mm-btn--ghost-dark mm-btn--lg" href="/assisted">{t("Assisted lookup")+" "}</a>
               </div>
             </div>
           </div>
+        </details>
         </section>
       </main>
 
@@ -933,39 +848,36 @@ export default function PublicSite() {
                   <strong style={{ color: '#ffffff' }}>
                     Madad<span>Mesh</span>
                   </strong>
-                  <small style={{ color: 'var(--ink-on-dark-subtle)' }}>Civic Aid Coordination</small>
+                  <small style={{ color: 'var(--ink-on-dark-subtle)' }}>{t("Civic Aid Coordination")}</small>
                 </span>
               </a>
-              <p style={{ margin: 0, fontSize: 'var(--text-sm)', maxWidth: '42ch', lineHeight: 1.6 }}>
-                CodeStorm Karachi 2026 · Khidmat Track. Early controlled-pilot prototype for dignified,
-                privacy-preserving community aid coordination.
-              </p>
+              <p style={{ margin: 0, fontSize: 'var(--text-sm)', maxWidth: '42ch', lineHeight: 1.6 }}>{t("CodeStorm Karachi 2026 · Khidmat Track. Early controlled-pilot prototype for dignified, privacy-preserving community aid coordination.")+" "}</p>
             </div>
 
             <div>
-              <h4>Platform</h4>
-              <nav aria-label="Platform links">
-                <a href="#workflow">How it works</a>
-                <a href="#categories">Essential categories</a>
-                <a href="#activity">Public activity</a>
-                <a href="#contribute">Contribution intent</a>
+              <h4>{t("Platform")}</h4>
+              <nav aria-label={t("Platform links")}>
+                <a href="#workflow">{t("How it works")}</a>
+                <a href="#categories">{t("Essential categories")}</a>
+                <a href="#activity">{t("Public activity")}</a>
+                <a href="#contribute">{t("Contribution intent")}</a>
               </nav>
             </div>
 
             <div>
-              <h4>Access</h4>
-              <nav aria-label="Access links">
-                <a href="/login">Participant sign in</a>
-                <a href="/portal">Participant portal</a>
-                <a href="/admin">Coordinator admin</a>
-                <a href="/assisted">Assisted aid lookup</a>
+              <h4>{t("Access")}</h4>
+              <nav aria-label={t("Access links")}>
+                <a href="/login">{t("Participant sign in")}</a>
+                <a href="/portal">{t("Participant portal")}</a>
+                <a href="/admin">{t("Coordinator admin")}</a>
+                <a href="/assisted">{t("Assisted aid lookup")}</a>
               </nav>
             </div>
           </div>
 
           <div className="pub-footer-bottom">
-            <span>MadadMesh v0.9.1 · Privacy-preserving aid coordination</span>
-            <span>No automated payments, fabricated partners, or invented impact.</span>
+            <span>{t("MadadMesh v0.9.1 · Privacy-preserving aid coordination")}</span>
+            <span>{t("No automated payments, fabricated partners, or invented impact.")}</span>
           </div>
         </div>
       </footer>

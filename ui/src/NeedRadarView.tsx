@@ -1,3 +1,4 @@
+import {t,useLocale,tm} from "./i18n/index";
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -53,20 +54,21 @@ const nextActionMap: Record<string, { label: string; nav: Nav }> = {
 };
 
 function RadarTable({ rows }: { rows: RadarZone[] }) {
+  useLocale();
   return (
     <div className="mm-table-wrap">
       <table className="mm-table">
         <thead>
           <tr>
-            <th>Neighborhood</th>
-            <th>Essential item</th>
-            <th className="mm-num">Unallocated</th>
-            <th className="mm-num">Fresh free local</th>
-            <th className="mm-num">Unconfirmed free</th>
-            <th className="mm-num">Blocked free</th>
-            <th className="mm-num">Blocked commitments</th>
-            <th className="mm-num">Local gap</th>
-            <th className="mm-num">Overdue / due soon</th>
+            <th>{t("Neighborhood")}</th>
+            <th>{t("Essential item")}</th>
+            <th className="mm-num">{t("Unallocated")}</th>
+            <th className="mm-num">{t("Fresh free local")}</th>
+            <th className="mm-num">{t("Unconfirmed free")}</th>
+            <th className="mm-num">{t("Blocked free")}</th>
+            <th className="mm-num">{t("Blocked commitments")}</th>
+            <th className="mm-num">{t("Local gap")}</th>
+            <th className="mm-num">{t("Overdue / due soon")}</th>
           </tr>
         </thead>
         <tbody>
@@ -96,6 +98,7 @@ function RadarTable({ rows }: { rows: RadarZone[] }) {
 }
 
 export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
+  useLocale();
   const radar = w.radar;
   const [zone, setZone] = useState('all');
   const [category, setCategory] = useState('all');
@@ -119,12 +122,10 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
   if (!radar) {
     return (
       <Card
-        title="Need Radar unavailable"
-        subtitle="Your role is not authorized to view cross-network aggregate data."
+        title={t("Need Radar unavailable")}
+        subtitle={t("Your role is not authorized to view cross-network aggregate data.")}
       >
-        <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-muted)' }}>
-          Choose an authorized workspace.
-        </p>
+        <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-muted)' }}>{t("Choose an authorized workspace.")+" "}</p>
       </Card>
     );
   }
@@ -139,53 +140,47 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
         <div>
           <div className="mm-role-banner-kicker">
             <Activity size={14} aria-hidden="true" />
-            <span>Resource Intelligence · Live Records</span>
+            <span>{t("Resource Intelligence · Live Records")}</span>
           </div>
-          <h2>See the gap. Mobilize verified stock.</h2>
-          <p>
-            Calculated at {formatDate(radar.asOf)}. Stock counts stay fresh for {radar.freshnessHours} hours;
-            deadline warnings appear within {radar.deadlineSoonHours} hours. Human coordinators make every
-            decision.
-          </p>
+          <h2>{t("See the gap. Mobilize verified stock.")}</h2>
+          <p>{t("Calculated at")+" "}{formatDate(radar.asOf)}{t(". Stock counts stay fresh for")+" "}{radar.freshnessHours}{t("hours; deadline warnings appear within")+" "}{radar.deadlineSoonHours}{t("hours. Human coordinators make every decision.")+" "}</p>
         </div>
         <a href={`${base}/${w.id}/report`} className="mm-btn mm-btn--light">
-          <ArrowDownToLine size={16} aria-hidden="true" />
-          Export CSV
-        </a>
+          <ArrowDownToLine size={16} aria-hidden="true" />{t("Export CSV")+" "}</a>
       </div>
 
       <div className="mm-stat-strip mm-stat-strip--5">
-        <StatTile label="Open requests" value={s.openRequests} note="Not delivered or cancelled" />
+        <StatTile label={t("Open requests")} value={s.openRequests} note={t("Not delivered or cancelled")} />
         <StatTile
-          label="Unmatched"
+          label={t("Unmatched")}
           value={s.unmatchedRequests}
-          note="Partially or fully unallocated"
+          note={t("Partially or fully unallocated")}
           alert={s.unmatchedRequests > 0}
         />
         <StatTile
-          label="Overdue"
+          label={t("Overdue")}
           value={s.overdueRequests}
-          note="Requested deadline passed"
+          note={t("Requested deadline passed")}
           alert={s.overdueRequests > 0}
         />
         <StatTile
-          label={`Due within ${radar.deadlineSoonHours}h`}
+          label={tm("Due within {0}h",[radar.deadlineSoonHours])}
           value={s.dueSoonRequests}
-          note="Upcoming coordination deadline"
+          note={t("Upcoming coordination deadline")}
           alert={s.dueSoonRequests > 0}
         />
         <StatTile
-          label="Stock safety checks"
+          label={t("Stock safety checks")}
           value={s.unconfirmedListings}
-          note="Unsafe or unconfirmed listings"
+          note={t("Unsafe or unconfirmed listings")}
           alert={s.unconfirmedListings > 0}
         />
       </div>
 
       <Card
-        kicker="Minimum gap analysis"
-        title="Network shortage by item"
-        subtitle="Lower-bound gap = unallocated demand minus fresh, unreserved stock across all zones. Declines and transport limits can widen real gaps."
+        kicker={t("Minimum gap analysis")}
+        title={t("Network shortage by item")}
+        subtitle={t("Lower-bound gap = unallocated demand minus fresh, unreserved stock across all zones. Declines and transport limits can widen real gaps.")}
       >
         <div className="mm-radar-grid">
           {categoryRows.map((c) => {
@@ -201,12 +196,12 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
                   <StatusBadge
                     value={gap > 0 ? 'open' : 'fresh'}
                     tone={gap > 0 ? 'warn' : 'good'}
-                    label={gap > 0 ? 'Shortage gap' : 'No min gap'}
+                    label={gap > 0 ? t("Shortage gap") : t("No min gap")}
                   />
                 </div>
                 <div className="mm-radar-cat-num">
                   <strong>{gap.toLocaleString()}</strong>
-                  <span>minimum shortage units</span>
+                  <span>{t("minimum shortage units")}</span>
                 </div>
                 <ProgressBar
                   value={c.unmatched ? cover : 0}
@@ -214,25 +209,25 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
                   tone={gap > 0 ? 'amber' : 'sage'}
                   label={
                     c.unmatched
-                      ? `${cover}% of unallocated demand covered by fresh free stock`
-                      : 'No unallocated demand'
+                      ? tm("{0}% of unallocated demand covered by fresh free stock",[cover])
+                      : t("No unallocated demand")
                   }
                 />
                 <dl>
                   <div>
-                    <dt>Unallocated</dt>
+                    <dt>{t("Unallocated")}</dt>
                     <dd className="mono">{c.unmatched}</dd>
                   </div>
                   <div>
-                    <dt>Fresh free</dt>
+                    <dt>{t("Fresh free")}</dt>
                     <dd className="mono">{c.freshAvailable}</dd>
                   </div>
                   <div>
-                    <dt>Unconfirmed free</dt>
+                    <dt>{t("Unconfirmed free")}</dt>
                     <dd className="mono">{c.unconfirmedAvailable}</dd>
                   </div>
                   <div>
-                    <dt>Awaiting delivery</dt>
+                    <dt>{t("Awaiting delivery")}</dt>
                     <dd className="mono">{c.outstanding}</dd>
                   </div>
                 </dl>
@@ -240,20 +235,17 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
             );
           })}
         </div>
-        <p className="mm-field-hint">
-          A zero minimum gap does not guarantee fulfillment. Fresh free stock is not a reservation. Unlike item
-          units are never added together.
-        </p>
+        <p className="mm-field-hint">{t("A zero minimum gap does not guarantee fulfillment. Fresh free stock is not a reservation. Unlike item units are never added together.")+" "}</p>
       </Card>
 
       <Card
-        title="Neighborhood coverage"
-        subtitle="Local gap compares unmet allocation with fresh free stock within that single neighborhood. Do not sum local gaps as a citywide shortage."
+        title={t("Neighborhood coverage")}
+        subtitle={t("Local gap compares unmet allocation with fresh free stock within that single neighborhood. Do not sum local gaps as a citywide shortage.")}
       >
         <div className="mm-filter-bar">
-          <Field label="Neighborhood">
+          <Field label={t("Neighborhood")}>
             <select className="mm-select" value={zone} onChange={(e) => setZone(e.target.value)}>
-              <option value="all">All neighborhoods</option>
+              <option value="all">{t("All neighborhoods")}</option>
               {w.zones.map((z) => (
                 <option value={z} key={z}>
                   {z}
@@ -261,9 +253,9 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
               ))}
             </select>
           </Field>
-          <Field label="Essential item">
+          <Field label={t("Essential item")}>
             <select className="mm-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="all">All categories</option>
+              <option value="all">{t("All categories")}</option>
               {w.categories.map((c) => (
                 <option value={c} key={c}>
                   {formatTitle(c)}
@@ -273,29 +265,25 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
           </Field>
           <label className="mm-check-row" style={{ flex: '0 0 auto' }}>
             <input type="checkbox" checked={onlyGap} onChange={(e) => setOnlyGap(e.target.checked)} />
-            <span>Local gaps only</span>
+            <span>{t("Local gaps only")}</span>
           </label>
         </div>
 
         {rows.length ? (
           <RadarTable rows={rows} />
         ) : (
-          <EmptyState icon={<MapPin size={26} aria-hidden="true" />}>
-            No recorded demand or reported stock matches these filters.
-          </EmptyState>
+          <EmptyState icon={<MapPin size={26} aria-hidden="true" />}>{t("No recorded demand or reported stock matches these filters.")+" "}</EmptyState>
         )}
       </Card>
 
       {admin && (
         <>
           <Card
-            title="Priority action queue"
-            subtitle="Deterministic rules-based ordering: overdue first, then due soon, then scheduled. No automated eligibility or medical triage."
+            title={t("Priority action queue")}
+            subtitle={t("Deterministic rules-based ordering: overdue first, then due soon, then scheduled. No automated eligibility or medical triage.")}
           >
             {radar.actions.length === 0 ? (
-              <EmptyState icon={<PackageCheck size={26} aria-hidden="true" />}>
-                No open coordination tasks.
-              </EmptyState>
+              <EmptyState icon={<PackageCheck size={26} aria-hidden="true" />}>{t("No open coordination tasks.")+" "}</EmptyState>
             ) : (
               <div>
                 {radar.actions.map((a) => {
@@ -310,11 +298,10 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
                           <StatusBadge value={a.deadlineStatus} />
                         </div>
                         <p className="mm-record-meta">
-                          {a.unmatched} unallocated · {a.outstanding} awaiting delivery · {a.blockedCommitmentQty??0} blocked commitments · Deadline:{' '}
-                          {a.neededBy ? formatDate(a.neededBy) : 'Not set'}
+                          {a.unmatched}{t("unallocated ·")+" "}{a.outstanding}{t("awaiting delivery ·")+" "}{a.blockedCommitmentQty??0}{t("blocked commitments · Deadline:")}{' '}
+                          {a.neededBy ? formatDate(a.neededBy) : t("Not set")}
                         </p>
-                        <span className="mm-field-hint" style={{ color: 'var(--teal)' }}>
-                          Next: {next.label}
+                        <span className="mm-field-hint" style={{ color: 'var(--teal)' }}>{t("Next:")+" "}{t(next.label)}
                         </span>
                       </div>
                       <div className="mm-actions">
@@ -323,13 +310,9 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
                             size="sm"
                             disabled={busy}
                             onClick={() => void act('request.match', { requestId: a.requestId })}
-                          >
-                            Match fresh stock
-                          </Button>
+                          >{t("Match fresh stock")+" "}</Button>
                         )}
-                        <Button size="sm" variant="secondary" onClick={() => onNavigate(next.nav)}>
-                          Open panel
-                          <ArrowRight size={14} aria-hidden="true" />
+                        <Button size="sm" variant="secondary" onClick={() => onNavigate(next.nav)}>{t("Open panel")+" "}<ArrowRight size={14} aria-hidden="true" />
                         </Button>
                       </div>
                     </article>
@@ -340,13 +323,11 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
           </Card>
 
           <Card
-            title="Stock safety and reconfirmation queue"
-            subtitle="Stock older than 24 hours or without a timestamp is excluded from new matching. Providers must physically recount and resubmit."
+            title={t("Stock safety and reconfirmation queue")}
+            subtitle={t("Stock older than 24 hours or without a timestamp is excluded from new matching. Providers must physically recount and resubmit.")}
           >
             {radar.stockAlerts.length === 0 ? (
-              <EmptyState icon={<ShieldCheck size={26} aria-hidden="true" />}>
-                No stock safety or freshness alerts.
-              </EmptyState>
+              <EmptyState icon={<ShieldCheck size={26} aria-hidden="true" />}>{t("No stock safety or freshness alerts.")+" "}</EmptyState>
             ) : (
               <div>
                 {radar.stockAlerts.map((a) => (
@@ -356,16 +337,13 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
                         {a.providerName} · {formatTitle(a.category)}
                       </strong>
                       <p className="mm-record-meta">
-                        {a.zone} · {a.reportedOnHand} on hand · {a.reportedAvailable} reported free · {a.freshUsable??0} safe allocatable · {a.blockedAvailable??0} blocked free · {a.blockedCommitmentQty??0} blocked commitments · Last
-                        confirmed: {formatDate(a.lastConfirmedAt)}{a.reason? " · "+formatTitle(a.reason):""}
+                        {a.zone} · {a.reportedOnHand}{t("on hand ·")+" "}{a.reportedAvailable}{t("reported free ·")+" "}{a.freshUsable??0}{t("safe allocatable ·")+" "}{a.blockedAvailable??0}{t("blocked free ·")+" "}{a.blockedCommitmentQty??0}{t("blocked commitments · Last confirmed:")+" "}{formatDate(a.lastConfirmedAt)}{a.reason? " · "+formatTitle(a.reason):""}
                       </p>
                     </div>
                     <div className="mm-actions">
                       <StatusBadge value={a.status} />
                       <Button size="sm" variant="secondary" onClick={() => onNavigate('inventory')}>
-                        <RefreshCw size={14} aria-hidden="true" />
-                        Review stock
-                      </Button>
+                        <RefreshCw size={14} aria-hidden="true" />{t("Review stock")+" "}</Button>
                     </div>
                   </article>
                 ))}
@@ -376,18 +354,12 @@ export default function NeedRadarView({ w, busy, act, onNavigate }: Props) {
       )}
 
       {!admin && (
-        <Banner tone="info" title="Aggregate-only privacy boundary">
-          This reporting role shows neighborhood and category totals only—never individual requests, contact
-          details, or rider locations.
-        </Banner>
+        <Banner tone="info" title={t("Aggregate-only privacy boundary")}>{t("This reporting role shows neighborhood and category totals only—never individual requests, contact details, or rider locations.")+" "}</Banner>
       )}
 
-      <Banner tone="warn" title="Operational disclaimer">
+      <Banner tone="warn" title={t("Operational disclaimer")}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-          <Clock3 size={14} aria-hidden="true" />
-          Deadline warnings are coordination cues, not evidence of medical vulnerability. {s.withoutDeadline}{' '}
-          open request(s) have no deadline. Counts are participant-reported and not independently audited.
-        </span>
+          <Clock3 size={14} aria-hidden="true" />{t("Deadline warnings are coordination cues, not evidence of medical vulnerability.")+" "}{s.withoutDeadline}{' '}{t("open request(s) have no deadline. Counts are participant-reported and not independently audited.")+" "}</span>
       </Banner>
     </div>
   );

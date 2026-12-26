@@ -1,3 +1,4 @@
+import {t,useLocale,tm} from "./i18n/index";
 import { trackingCommand } from './api';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -130,6 +131,7 @@ const embedURL = (fix: Fix) => {
 };
 
 function LocationCard({ fix, now }: { fix: Fix | null; now: number }) {
+  useLocale();
   const [mapSnapshot, setMapSnapshot] = useState<Fix | null>(null);
   const fresh = fix && Date.parse(fix.expiresAt) > now;
   const current = fresh ? fix : null;
@@ -143,19 +145,16 @@ function LocationCard({ fix, now }: { fix: Fix | null; now: number }) {
 
   if (!current) {
     return (
-      <EmptyState icon={<LocateFixed size={22} aria-hidden="true" />} title="No active rider GPS fix">
-        Waiting for the assigned rider to explicitly share a recent device location. Expired points are hidden.
-      </EmptyState>
+      <EmptyState icon={<LocateFixed size={22} aria-hidden="true" />} title={t("No active rider GPS fix")}>{t("Waiting for the assigned rider to explicitly share a recent device location. Expired points are hidden.")+" "}</EmptyState>
     );
   }
 
   return (
     <div className="mm-item-panel" style={{ background: 'var(--teal-soft)', borderColor: 'var(--teal-border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <StatusBadge value="fresh" label="Rider GPS available" />
+        <StatusBadge value="fresh" label={t("Rider GPS available")} />
         <span className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-secondary)' }}>
-          ±{Math.ceil(current.accuracyM)} m accuracy
-        </span>
+          ±{Math.ceil(current.accuracyM)}{t("m accuracy")+" "}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
         <MapPin size={22} color="var(--teal)" aria-hidden="true" />
@@ -163,43 +162,33 @@ function LocationCard({ fix, now }: { fix: Fix | null; now: number }) {
           <strong className="mono" style={{ fontSize: '1.05rem', color: 'var(--ink)' }}>
             {current.lat.toFixed(5)}°, {current.lon.toFixed(5)}°
           </strong>
-          <p className="mm-field-hint" style={{ margin: 0 }}>
-            Captured {fmt(current.capturedAt)} · Received {fmt(current.receivedAt)}
+          <p className="mm-field-hint" style={{ margin: 0 }}>{t("Captured")+" "}{fmt(current.capturedAt)}{t("· Received")+" "}{fmt(current.receivedAt)}
           </p>
         </div>
       </div>
-      <p className="mm-field-hint" style={{ margin: 0 }}>
-        Device-reported point only, not independently verified presence. Visible exclusively to authorized
-        mission participants.
-      </p>
+      <p className="mm-field-hint" style={{ margin: 0 }}>{t("Device-reported point only, not independently verified presence. Visible exclusively to authorized mission participants.")+" "}</p>
       <div className="mm-actions">
         <Button size="sm" variant="secondary" onClick={() => setMapSnapshot(current)}>
-          <MapPin size={14} /> {recentMap ? 'Refresh map snapshot' : 'Show street map'}
+          <MapPin size={14} /> {recentMap ? t("Refresh map snapshot") : t("Show street map")}
         </Button>
         <a className="mm-btn mm-btn--secondary mm-btn--sm" target="_blank" rel="noreferrer noopener" href={pointURL(current)}>
           <ExternalLink size={14} /> OpenStreetMap
         </a>
         {recentMap && (
-          <Button size="sm" variant="secondary" onClick={() => setMapSnapshot(null)}>
-            Close map
-          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setMapSnapshot(null)}>{t("Close map")+" "}</Button>
         )}
       </div>
-      <p className="mm-field-hint" style={{ margin: 0 }}>
-        Opening the map sends this coordinate to OpenStreetMap only when you choose.
-      </p>
+      <p className="mm-field-hint" style={{ margin: 0 }}>{t("Opening the map sends this coordinate to OpenStreetMap only when you choose.")+" "}</p>
       {recentMap && (
         <>
           <iframe
             style={{ width: '100%', height: 290, border: '1px solid var(--teal-border)', borderRadius: 'var(--radius-sm)' }}
-            title="Rider GPS point on OpenStreetMap"
+            title={t("Rider GPS point on OpenStreetMap")}
             src={embedURL(recentMap)}
             referrerPolicy="no-referrer"
             loading="lazy"
           />
-          <p className="mm-field-hint" style={{ margin: 0 }}>
-            Map snapshot from {fmt(recentMap.capturedAt)}. © OpenStreetMap contributors.
-          </p>
+          <p className="mm-field-hint" style={{ margin: 0 }}>{t("Map snapshot from")+" "}{fmt(recentMap.capturedAt)}{t(". © OpenStreetMap contributors.")+" "}</p>
         </>
       )}
     </div>
@@ -221,6 +210,7 @@ function RiderControls({
   normalized?: boolean;
   refresh?: () => Promise<unknown>;
 }) {
+  useLocale();
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState('');
   const [inFlight, setInFlight] = useState(false);
@@ -362,49 +352,36 @@ function RiderControls({
   return (
     <div className="mm-item-panel">
       <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: 'var(--text-sm)' }}>
-        <Navigation size={16} color="var(--teal)" aria-hidden="true" />
-        Optional rider location sharing
-      </strong>
-      <p className="mm-field-hint" style={{ margin: 0 }}>
-        Shares current device GPS only while carrying out this mission—never route history or background
-        tracking. Updates pause when the tab is hidden, stop on panel exit, and expire from views 90 seconds after capture. Expired points are pruned by saved actions and authorized maintenance.
-      </p>
+        <Navigation size={16} color="var(--teal)" aria-hidden="true" />{t("Optional rider location sharing")+" "}</strong>
+      <p className="mm-field-hint" style={{ margin: 0 }}>{t("Shares current device GPS only while carrying out this mission—never route history or background tracking. Updates pause when the tab is hidden, stop on panel exit, and expire from views 90 seconds after capture. Expired points are pruned by saved actions and authorized maintenance.")+" "}</p>
 
       {!sharing && (
         <label className="mm-check-row">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>
-            I consent to sharing my current device GPS with this mission’s coordinator, recipient, and allocated
-            provider(s) until their handoff is confirmed.
-          </span>
+          <span>{t("I consent to sharing my current device GPS with this mission’s coordinator, recipient, and allocated provider(s) until their handoff is confirmed.")+" "}</span>
         </label>
       )}
 
       <div className="mm-actions">
         {sharing ? (
           <Button variant="danger" size="lg" onClick={() => void stop()}>
-            <StopCircle size={17} /> Stop & clear GPS
-          </Button>
+            <StopCircle size={17} />{t("Stop & clear GPS")+" "}</Button>
         ) : (
           <Button variant="primary" size="lg" onClick={start} disabled={busy || !consent}>
-            <LocateFixed size={17} /> Start GPS sharing
-          </Button>
+            <LocateFixed size={17} />{t("Start GPS sharing")+" "}</Button>
         )}
         {!sharing && mission.sharing && (
-          <Button variant="secondary" disabled={busy} onClick={() => void stop()}>
-            Clear saved location
-          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void stop()}>{t("Clear saved location")+" "}</Button>
         )}
         {sharing && (
           <Button variant="secondary" disabled={busy || inFlight} onClick={() => void sample()}>
-            <RefreshCw size={15} /> Update point
-          </Button>
+            <RefreshCw size={15} />{t("Update point")+" "}</Button>
         )}
       </div>
 
       {(message || inFlight) && (
         <p role="status" className="mm-field-hint" style={{ margin: 0, color: 'var(--teal)' }}>
-          {inFlight ? 'Requesting a fresh GPS fix…' : message}
+          {inFlight ? t("Requesting a fresh GPS fix…") : message}
         </p>
       )}
     </div>
@@ -412,6 +389,7 @@ function RiderControls({
 }
 
 function MissionTimeline({ m }: { m: MissionTrack }) {
+  useLocale();
   const steps = [
     { label: 'Dispatched', time: m.createdAt },
     { label: 'Rider accepted', time: m.acceptedAt },
@@ -429,12 +407,12 @@ function MissionTimeline({ m }: { m: MissionTrack }) {
   return (
     <div className="mm-timeline">
       {steps.map((x) => (
-        <div key={x.label} className={`mm-timeline-step ${x.time ? 'mm-timeline-step--done' : ''}`}>
+        <div key={t(x.label)} className={`mm-timeline-step ${x.time ? 'mm-timeline-step--done' : ''}`}>
           <span className="mm-timeline-step-icon">
             {x.time ? <CheckCircle2 size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />}
           </span>
           <div>
-            <strong>{x.label}</strong>
+            <strong>{t(x.label)}</strong>
             <small>{fmt(x.time)}</small>
           </div>
         </div>
@@ -454,6 +432,7 @@ const incidentReasons = [
 ];
 
 function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: boolean }) {
+  useLocale();
   const [reason, setReason] = useState('recipient-unavailable');
   const [returnQty, setReturnQty] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -465,16 +444,11 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
     return (
       <div className="mm-item-panel mm-item-panel--warn">
         <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-sm)', color: 'var(--amber)' }}>
-          <AlertCircle size={16} aria-hidden="true" />
-          Delivery exception
-        </strong>
-        <p className="mm-field-hint" style={{ margin: 0 }}>
-          If delivery cannot safely proceed, report an incident. Normal pickup and receipt verification pause
-          until reconciled.
-        </p>
+          <AlertCircle size={16} aria-hidden="true" />{t("Delivery exception")+" "}</strong>
+        <p className="mm-field-hint" style={{ margin: 0 }}>{t("If delivery cannot safely proceed, report an incident. Normal pickup and receipt verification pause until reconciled.")+" "}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end' }}>
           <div style={{ flex: '1 1 200px' }}>
-            <Field label="Reason">
+            <Field label={t("Reason")}>
               <select className="mm-select" value={reason} onChange={(e) => setReason(e.target.value)}>
                 {incidentReasons
                   .filter(([value]) => value !== 'partial-receipt')
@@ -494,9 +468,7 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
                 void act('mission.incident', { missionId: m.id, reason });
               }
             }}
-          >
-            Report incident
-          </Button>
+          >{t("Report incident")+" "}</Button>
         </div>
       </div>
     );
@@ -507,7 +479,7 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
         <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-sm)', color: 'var(--amber)' }}>
           <AlertCircle size={16} aria-hidden="true" />
-          {incident.status === 'open' ? 'Incident review open' : 'Incident reconciled'}
+          {incident.status === 'open' ? t("Incident review open") : t("Incident reconciled")}
         </strong>
         <StatusBadge
           value={incident.status}
@@ -516,17 +488,13 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
       </div>
 
       {incident.reason && (
-        <p className="mm-field-hint" style={{ margin: 0 }}>
-          Reason: {incidentReasons.find(([value]) => value === incident.reason)?.[1] || formatTitle(incident.reason)}
+        <p className="mm-field-hint" style={{ margin: 0 }}>{t("Reason:")+" "}{t(incidentReasons.find(([value]) => value === incident.reason)?.[1] || formatTitle(incident.reason))}
         </p>
       )}
 
       {incident.status === 'open' ? (
         <>
-          <p className="mm-field-hint" style={{ margin: 0 }}>
-            Pickup and receipt verification are paused. Physical returns require original-provider confirmation;
-            stock is never automatically restored.
-          </p>
+          <p className="mm-field-hint" style={{ margin: 0 }}>{t("Pickup and receipt verification are paused. Physical returns require original-provider confirmation; stock is never automatically restored.")+" "}</p>
           {incident.allocations.map((a) => (
             <div className="mm-record" key={a.allocationId}>
               <div className="mm-record-main">
@@ -534,8 +502,7 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
                   {a.quantity} {a.category} · {a.providerName}
                 </strong>
                 <p className="mm-record-meta">
-                  {a.collected ? 'Collection recorded' : 'Not collected'} · {a.returnConfirmed} returned / confirmed
-                </p>
+                  {a.collected ? t("Collection recorded") : t("Not collected")} · {a.returnConfirmed}{t("returned / confirmed")+" "}</p>
               </div>
               {a.canConfirmReturn && (
                 <div className="mm-actions">
@@ -544,8 +511,8 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
                     min={1}
                     max={a.quantity}
                     style={{ width: 96 }}
-                    aria-label={`Actually returned units for ${a.providerName}`}
-                    placeholder="Qty"
+                    aria-label={tm("Actually returned units for {0}",[a.providerName])}
+                    placeholder={t("Qty")}
                     value={returnQty[a.allocationId] ?? ''}
                     onChange={(e) => setReturnQty((v) => ({ ...v, [a.allocationId]: e.target.value }))}
                   />
@@ -568,9 +535,7 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
                         });
                       }
                     }}
-                  >
-                    Confirm return
-                  </Button>
+                  >{t("Confirm return")+" "}</Button>
                 </div>
               )}
             </div>
@@ -578,25 +543,19 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
 
           {incident.canReconcile && (
             <div className="mm-item-divider mm-stack" style={{ gap: '0.6rem' }}>
-              <strong style={{ fontSize: 'var(--text-sm)' }}>Coordinator reconciliation</strong>
-              <p className="mm-field-hint" style={{ margin: 0 }}>
-                Outstanding collected units are recorded as lost/unreturned—never as delivered. Previously verified receipts stay recorded; remaining demand reopens for fresh matching. Provider stock must be physically recounted.
-              </p>
+              <strong style={{ fontSize: 'var(--text-sm)' }}>{t("Coordinator reconciliation")}</strong>
+              <p className="mm-field-hint" style={{ margin: 0 }}>{t("Outstanding collected units are recorded as lost/unreturned—never as delivered. Previously verified receipts stay recorded; remaining demand reopens for fresh matching. Provider stock must be physically recounted.")+" "}</p>
               {incident.allocations.map((a) => (
                 <p key={a.allocationId} className="mm-field-hint" style={{ margin: 0 }}>
                   <strong>
                     {a.providerName} · {a.category}:
                   </strong>{' '}
-                  {a.collected ? a.quantity : 0} collected, {a.returnConfirmed} returned,{' '}
-                  {a.collected ? a.quantity - a.returnConfirmed : 0} lost/unreturned.
-                </p>
+                  {a.collected ? a.quantity : 0}{t("collected,")+" "}{a.returnConfirmed}{t("returned,")}{' '}
+                  {a.collected ? a.quantity - a.returnConfirmed : 0}{t("lost/unreturned.")+" "}</p>
               ))}
               <label className="mm-check-row">
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                <span>
-                  I reviewed actual returned and lost quantities and authorize incident resolution without
-                  claiming delivery.
-                </span>
+                <span>{t("I reviewed actual returned and lost quantities and authorize incident resolution without claiming delivery.")+" "}</span>
               </label>
               <div>
                 <Button
@@ -613,25 +572,19 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
                       })),
                     })
                   }
-                >
-                  Reconcile recorded outcomes
-                </Button>
+                >{t("Reconcile recorded outcomes")+" "}</Button>
               </div>
             </div>
           )}
         </>
       ) : (
         <>
-          <p className="mm-field-hint" style={{ margin: 0 }}>
-            Incident resolved without claiming unverified goods delivered. Inventory requires a fresh physical
-            recount before rematching.
-          </p>
+          <p className="mm-field-hint" style={{ margin: 0 }}>{t("Incident resolved without claiming unverified goods delivered. Inventory requires a fresh physical recount before rematching.")+" "}</p>
           {incident.allocations.map(
             (a) =>
               a.outcome && (
                 <p key={a.allocationId} className="mm-field-hint" style={{ margin: 0 }}>
-                  {a.providerName}: {a.outcome.returned} returned, {a.outcome.lost} lost/unreturned.
-                </p>
+                  {a.providerName}: {a.outcome.returned}{t("returned,")+" "}{a.outcome.lost}{t("lost/unreturned.")+" "}</p>
               ),
           )}
         </>
@@ -641,6 +594,7 @@ function IncidentPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: bool
 }
 
 function QuantityReceiptPanel({ m, act, busy }: { m: MissionTrack; act: Act; busy: boolean }) {
+  useLocale();
   const [received, setReceived] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
 
@@ -663,20 +617,15 @@ function QuantityReceiptPanel({ m, act, busy }: { m: MissionTrack; act: Act; bus
   return (
     <div className="mm-item-panel" style={{ background: 'var(--sage-soft)', borderColor: 'var(--sage-border)' }}>
       <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-sm)', color: 'var(--sage)' }}>
-        <ShieldCheck size={16} aria-hidden="true" />
-        Confirm actual received quantities
-      </strong>
-      <p className="mm-field-hint" style={{ margin: 0 }}>
-        Enter exact units physically received from each identifiable allocation. Enter zero if not received.
-        Your expiring receipt code binds strictly to these quantities.
-      </p>
+        <ShieldCheck size={16} aria-hidden="true" />{t("Confirm actual received quantities")+" "}</strong>
+      <p className="mm-field-hint" style={{ margin: 0 }}>{t("Enter exact units physically received from each identifiable allocation. Enter zero if not received. Your expiring receipt code binds strictly to these quantities.")+" "}</p>
       {m.handoffs.map((h) => (
         <div className="mm-record" key={h.allocationId}>
           <div className="mm-record-main">
             <strong>
               {h.providerName} · {h.category}
             </strong>
-            <p className="mm-record-meta">{h.quantity} units collected by rider</p>
+            <p className="mm-record-meta">{h.quantity}{t("units collected by rider")}</p>
           </div>
           <Input
             type="number"
@@ -684,7 +633,7 @@ function QuantityReceiptPanel({ m, act, busy }: { m: MissionTrack; act: Act; bus
             min={0}
             max={h.quantity}
             style={{ width: 108 }}
-            aria-label={`Received units from ${h.providerName}`}
+            aria-label={tm("Received units from {0}",[h.providerName])}
             placeholder="0"
             value={received[h.allocationId] ?? ''}
             onChange={(e) => setReceived((v) => ({ ...v, [h.allocationId]: e.target.value }))}
@@ -692,25 +641,23 @@ function QuantityReceiptPanel({ m, act, busy }: { m: MissionTrack; act: Act; bus
         </div>
       ))}
       <p style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 650 }}>
-        {Number.isFinite(total) ? total : 0} units selected for receipt verification.
-      </p>
+        {Number.isFinite(total) ? total : 0}{t("units selected for receipt verification.")+" "}</p>
       <label className="mm-check-row">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-        <span>I physically received these exact quantities.</span>
+        <span>{t("I physically received these exact quantities.")}</span>
       </label>
       <div>
         <Button
           disabled={busy || !confirmed || !valid}
           onClick={() => void act('delivery.issueCode', { missionId: m.id, receiptQuantities: quantities })}
-        >
-          Issue quantity-bound receipt code
-        </Button>
+        >{t("Issue quantity-bound receipt code")+" "}</Button>
       </div>
     </div>
   );
 }
 
 function HandoffActions({ mission, h, act, busy }: { mission: MissionTrack; h: Handoff; act: Act; busy: boolean }) {
+  useLocale();
   const [actualTime, setActualTime] = useState('');
   const [counted, setCounted] = useState(false);
   const [actualRider, setActualRider] = useState(mission.assignedRider?.id || '');
@@ -732,28 +679,28 @@ function HandoffActions({ mission, h, act, busy }: { mission: MissionTrack; h: H
             if (window.confirm('Confirm these exact units physically changed custody now. The stock deduction is recorded once. If you already recounted after transfer, use the correction option.')) {
               void act('tracking.providerConfirm', { missionId: mission.id, allocationId: h.allocationId, confirmed: true, ...(mission.assignedRider ? { actualRiderId: mission.assignedRider.id } : {}) });
             }
-          }}>Confirm actual handoff</Button>
+          }}>{t("Confirm actual handoff")}</Button>
         </div>
       )}
       {(h.canConfirm || h.canConfirmUnsafe) && (
         <details className="mm-item-panel" style={{ padding: '0.65rem', gap: '0.5rem' }}>
-          <summary style={{ cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 600 }}>Earlier handoff or stock recount correction</summary>
-          <p className="mm-field-hint">Use only if a physical handoff actually occurred. Enter its real time; only mark already counted if stock was physically counted after transfer. Never guess.</p>
-          {!!mission.riderChoices?.length && <Field label="Rider who physically received goods">
+          <summary style={{ cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 600 }}>{t("Earlier handoff or stock recount correction")}</summary>
+          <p className="mm-field-hint">{t("Use only if a physical handoff actually occurred. Enter its real time; only mark already counted if stock was physically counted after transfer. Never guess.")}</p>
+          {!!mission.riderChoices?.length && <Field label={t("Rider who physically received goods")}>
             <select className="mm-select" value={actualRider} onChange={e => setActualRider(e.target.value)}>
-              <option value="">Select actual rider</option>
-              {mission.riderChoices.map(r => <option key={r.id} value={r.id}>{r.name} ({r.current ? 'current assignment' : 'prior assignment'})</option>)}
+              <option value="">{t("Select actual rider")}</option>
+              {mission.riderChoices.map(r => <option key={r.id} value={r.id}>{r.name} ({r.current ? t("current assignment") : t("prior assignment")})</option>)}
             </select>
           </Field>}
-          <Field label="Actual handoff time (optional for current transfer)"><Input type="datetime-local" value={actualTime} onChange={e => setActualTime(e.target.value)} /></Field>
-          <label className="mm-check-row"><input type="checkbox" checked={counted} onChange={e => setCounted(e.target.checked)} /><span>I already recorded the truthful physical count after this transfer.</span></label>
+          <Field label={t("Actual handoff time (optional for current transfer)")}><Input type="datetime-local" value={actualTime} onChange={e => setActualTime(e.target.value)} /></Field>
+          <label className="mm-check-row"><input type="checkbox" checked={counted} onChange={e => setCounted(e.target.checked)} /><span>{t("I already recorded the truthful physical count after this transfer.")}</span></label>
           <div className="mm-actions">
             {h.canConfirm && <Button size="sm" variant="secondary" disabled={!canSubmit || !actualTime || (!!actualRider && actualRider !== mission.assignedRider?.id)} onClick={() => {
               if(window.confirm('Confirm the real handoff and accounting declaration.')) void act('tracking.providerConfirm',payload());
-            }}>Record earlier actual handoff</Button>}
+            }}>{t("Record earlier actual handoff")}</Button>}
             {h.canConfirmUnsafe && <Button size="sm" variant="danger" disabled={!canSubmit} onClick={() => {
               if(window.confirm('Only continue if goods REALLY changed custody despite a safety, reference, scheduling, hub, prior rider, or accounting problem. This records an incident and invalidates normal verification. Never use this to transfer unsafe goods.')) void act('tracking.providerUnsafeHandoff',{ ...payload(), unsafeAcknowledged: true });
-            }}>Record unsafe handoff incident</Button>}
+            }}>{t("Record unsafe handoff incident")}</Button>}
           </div>
         </details>
       )}
@@ -762,6 +709,7 @@ function HandoffActions({ mission, h, act, busy }: { mission: MissionTrack; h: H
 }
 
 export default function TrackingView({ w, act, busy, refresh }: Props) {
+  useLocale();
   const tracking = w.tracking;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -775,15 +723,15 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
     const a = tracking.aggregate;
     return (
       <Card
-        title="Delivery oversight"
-        subtitle="Observer access is aggregate only: no personal records, exact coordinates, or tracking links."
+        title={t("Delivery oversight")}
+        subtitle={t("Observer access is aggregate only: no personal records, exact coordinates, or tracking links.")}
       >
         {a && (
           <div className="mm-stat-strip">
-            <StatTile label="Active missions" value={a.activeMissions} />
-            <StatTile label="Current GPS sharing" value={a.currentlySharing} />
-            <StatTile label="Picked up" value={a.pickedUp} />
-            <StatTile label="Receipt verified" value={a.verifiedDelivered} />
+            <StatTile label={t("Active missions")} value={a.activeMissions} />
+            <StatTile label={t("Current GPS sharing")} value={a.currentlySharing} />
+            <StatTile label={t("Picked up")} value={a.pickedUp} />
+            <StatTile label={t("Receipt verified")} value={a.verifiedDelivered} />
           </div>
         )}
       </Card>
@@ -792,25 +740,22 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
 
   return (
     <Card
-      title="Mission tracking & handoff verification"
+      title={t("Mission tracking & handoff verification")}
       icon={<Navigation size={19} aria-hidden="true" />}
       subtitle={
         tracking.access === 'progress'
-          ? 'Your funded mission progress only. Precise rider location and participant details remain private.'
-          : 'Current mission records only. GPS is optional and never substitutes physical handoff or recipient verification.'
+          ? t("Your funded mission progress only. Precise rider location and participant details remain private.")
+          : t("Current mission records only. GPS is optional and never substitutes physical handoff or recipient verification.")
       }
       action={
         refresh && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void refresh()}>
-            <RefreshCw size={14} /> Refresh
-          </Button>
+            <RefreshCw size={14} />{t("Refresh")+" "}</Button>
         )
       }
     >
       {tracking.missions.length === 0 ? (
-        <EmptyState icon={<Truck size={26} aria-hidden="true" />} title="No authorized missions yet">
-          Dispatch and join a real mission to track status here. No sample routes or invented coordinates.
-        </EmptyState>
+        <EmptyState icon={<Truck size={26} aria-hidden="true" />} title={t("No authorized missions yet")}>{t("Dispatch and join a real mission to track status here. No sample routes or invented coordinates.")+" "}</EmptyState>
       ) : (
         <div className="mm-stack">
           {tracking.missions.map((m) => (
@@ -818,11 +763,11 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <div>
                   <strong style={{ fontSize: '1.05rem', color: 'var(--ink)' }}>
-                    {m.quantity ?? ''} {m.category ?? 'Essential delivery'}
+                    {m.quantity ?? ''} {m.category ?? t("Essential delivery")}
                   </strong>
                   <p className="mm-record-meta" style={{ marginTop: '0.2rem' }}>
                     <MapPin size={14} aria-hidden="true" />
-                    {m.zone || 'Assigned zone'}
+                    {m.zone || t("Assigned zone")}
                     {m.publicHub ? ` · ${m.publicHub}` : ''}
                   </p>
                 </div>
@@ -830,8 +775,8 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
               </div>
 
               <MissionTimeline m={m} />
-              {m.assignedRider && <p className="mm-field-hint">Assigned rider: <strong>{m.assignedRider.name}</strong>. Verify the actual person before transferring goods.</p>}
-              {m.scheduledPickupAt && <Banner tone={m.pickupScheduleEnforced ? 'warn' : 'info'}>{m.pickupScheduleEnforced ? 'Pickup not before' : 'Legacy advisory pickup time'}: {fmt(m.scheduledPickupAt)}</Banner>}
+              {m.assignedRider && <p className="mm-field-hint">{t("Assigned rider:")+" "}<strong>{m.assignedRider.name}</strong>{t(". Verify the actual person before transferring goods.")}</p>}
+              {m.scheduledPickupAt && <Banner tone={m.pickupScheduleEnforced ? 'warn' : 'info'}>{m.pickupScheduleEnforced ? t("Pickup not before") : t("Legacy advisory pickup time")}: {fmt(m.scheduledPickupAt)}</Banner>}
 
               {m.canShare && (
                 <RiderControls
@@ -854,25 +799,21 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
                 tracking.access !== 'progress' &&
                 m.incident?.status !== 'open' &&
                 ['accepted', 'picked-up'].includes(m.status) && (
-                  <p className="mm-field-hint" style={{ margin: 0 }}>
-                    Precise rider location is no longer authorized after your provider handoff.
-                  </p>
+                  <p className="mm-field-hint" style={{ margin: 0 }}>{t("Precise rider location is no longer authorized after your provider handoff.")+" "}</p>
                 )}
 
               <div className="mm-item-divider">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                   <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-sm)' }}>
-                    <ShieldCheck size={16} color="var(--teal)" aria-hidden="true" />
-                    Provider handoff attestations
-                  </strong>
+                    <ShieldCheck size={16} color="var(--teal)" aria-hidden="true" />{t("Provider handoff attestations")+" "}</strong>
                   <span className="mono" style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--teal)' }}>
                     {m.confirmedHandoffs}/{m.totalHandoffs}
                   </span>
                 </div>
                 <p className="mm-field-hint" style={{ marginBottom: '0.4rem' }}>
                   {m.handoffRequired
-                    ? 'Every allocated provider records actual physical custody and stock once at handoff. Rider then confirms aggregate pickup.'
-                    : 'Legacy mission: handoff attestations may be absent; no confirmation is inferred.'}
+                    ? t("Every allocated provider records actual physical custody and stock once at handoff. Rider then confirms aggregate pickup.")
+                    : t("Legacy mission: handoff attestations may be absent; no confirmation is inferred.")}
                 </p>
                 {m.handoffs.map((h) => (
                   <div className="mm-record" key={h.allocationId}>
@@ -881,7 +822,7 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
                         {h.quantity} {h.category} · {h.providerName}
                       </strong>
                       <p className="mm-record-meta">
-                        {h.confirmedAt ? `Confirmed ${fmt(h.confirmedAt)}` : 'Confirmation not recorded yet'}
+                        {h.confirmedAt ? tm("Confirmed {0}",[fmt(h.confirmedAt)]) : t("Confirmation not recorded yet")}
                       </p>
                     </div>
                     {(h.canConfirm || h.canConfirmUnsafe) && (
@@ -896,24 +837,19 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
 
               {(m.receiptVerifiedQty || 0) > 0 && m.status !== 'delivered' && (
                 <Banner tone="good">
-                  {m.receiptVerifiedQty} units verified by recipient. Remaining goods are not marked delivered.
-                </Banner>
+                  {m.receiptVerifiedQty}{t("units verified by recipient. Remaining goods are not marked delivered.")+" "}</Banner>
               )}
               {m.status === 'partially-delivered' && (
-                <Banner tone="warn">
-                  Partial receipt retained; residual incident reconciled. GPS is no longer shared.
-                </Banner>
+                <Banner tone="warn">{t("Partial receipt retained; residual incident reconciled. GPS is no longer shared.")+" "}</Banner>
               )}
               {m.status === 'delivered' && (
-                <Banner tone="good">Recipient verification recorded. GPS is no longer shared.</Banner>
+                <Banner tone="good">{t("Recipient verification recorded. GPS is no longer shared.")}</Banner>
               )}
               {m.status === 'cancelled' && (
                 <Banner tone="warn">
                   {m.incident?.status === 'resolved'
-                    ? 'Incident reconciled; this is not a verified delivery.'
-                    : 'Mission cancelled.'}{' '}
-                  GPS is no longer shared.
-                </Banner>
+                    ? t("Incident reconciled; this is not a verified delivery.")
+                    : t("Mission cancelled.")}{' '}{t("GPS is no longer shared.")+" "}</Banner>
               )}
             </article>
           ))}

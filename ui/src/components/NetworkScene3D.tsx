@@ -1,3 +1,4 @@
+import {t,useLocale,tm} from "../i18n/index";
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import {createFrameScheduler} from './sceneScheduler.mjs';
@@ -114,10 +115,11 @@ function project(p: Vec3, yaw: number, pitch: number, cx: number, cy: number, fo
 }
 
 function FallbackGraphic({ activeId, onSelect }: { activeId: string; onSelect: (id: string) => void }) {
+  useLocale();
   const active = NODES.find((n) => n.id === activeId) || NODES[0];
   return (
     <div className="mm3d-fallback">
-      <svg viewBox="0 0 520 380" role="img" aria-label="Abstract architectural diagram of the MadadMesh coordination workflow">
+      <svg viewBox="0 0 520 380" role="img" aria-label={t("Abstract architectural diagram of the MadadMesh coordination workflow")}>
         <rect width="520" height="380" fill="#0f1f2e" />
         <g stroke="#294359" strokeWidth="1" fill="none">
           <ellipse cx="260" cy="195" rx="185" ry="118" />
@@ -151,6 +153,7 @@ function FallbackGraphic({ activeId, onSelect }: { activeId: string; onSelect: (
 }
 
 export default function NetworkScene3D() {
+  useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const invalidateRef=useRef<()=>void>(()=>{});
@@ -469,13 +472,13 @@ export default function NetworkScene3D() {
   return (
     <div className="mm3d-shell">
       <div className="mm3d-toolbar">
-        <span className="mm3d-tag mono">CONCEPT MODEL · INTERACTIVE 3D</span>
+        <span className="mm3d-tag mono">{t("CONCEPT MODEL · INTERACTIVE 3D")}</span>
         <div className="mm3d-controls">
           <button
             type="button"
             className="mm3d-ctrl-btn"
-            aria-label="Reset camera view"
-            title="Reset view"
+            aria-label={t("Reset camera view")}
+            title={t("Reset view")}
             onClick={() => {
               stateRef.current.targetYaw = 0.42;
               stateRef.current.targetPitch = 0.48;
@@ -488,8 +491,8 @@ export default function NetworkScene3D() {
             <button
               type="button"
               className="mm3d-ctrl-btn"
-              aria-label={paused ? 'Resume rotation' : 'Pause rotation'}
-              title={paused ? 'Resume' : 'Pause'}
+              aria-label={paused ? t("Resume rotation") : t("Pause rotation")}
+              title={paused ? t("Resume") : t("Pause")}
               onClick={() => setPaused((v) => !v)}
             >
               {paused ? <Play size={13} /> : <Pause size={13} />}
@@ -540,14 +543,14 @@ export default function NetworkScene3D() {
             ref={canvasRef}
             className="mm3d-canvas"
             role="img"
-            aria-label="Interactive 3D architectural diagram representing MadadMesh coordination stages. Drag to rotate or use the node buttons below to inspect each stage."
+            aria-label={t("Interactive 3D architectural diagram representing MadadMesh coordination stages. Drag to rotate or use the node buttons below to inspect each stage.")}
           />
         ) : (
           <FallbackGraphic activeId={selectedId} onSelect={setSelectedId} />
         )}
       </div>
 
-      <div className="mm3d-node-bar" role="group" aria-label="Inspect coordination stages">
+      <div className="mm3d-node-bar" role="group" aria-label={t("Inspect coordination stages")}>
         {NODES.map((n) => (
           <button
             key={n.id}
@@ -556,7 +559,7 @@ export default function NetworkScene3D() {
             className={selectedId === n.id ? 'active' : ''}
             onClick={() => setSelectedId(n.id)}
           >
-            <span className="mono">{n.step === 'CORE' ? 'HUB' : n.step}</span>
+            <span className="mono">{n.step === 'CORE' ? t("HUB") : n.step}</span>
             <span>{n.label}</span>
           </button>
         ))}
@@ -564,7 +567,7 @@ export default function NetworkScene3D() {
 
       <div className="mm3d-inspector" role="status" aria-live="polite">
         <div className="mm3d-inspector-head">
-          <span className="mono">{activeNode.step === 'CORE' ? 'CENTRAL ENGINE' : `STAGE ${activeNode.step}`}</span>
+          <span className="mono">{activeNode.step === 'CORE' ? t("CENTRAL ENGINE") : tm("STAGE {0}",[activeNode.step])}</span>
           <strong>{activeNode.label}</strong>
         </div>
         <p>{activeNode.summary}</p>

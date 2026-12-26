@@ -1,3 +1,4 @@
+import {t,useLocale} from "./i18n/index";
 import {
   Bar,
   BarChart,
@@ -13,16 +14,14 @@ import type { CategoryMetric } from './api';
 import { EmptyState, formatTitle } from './components/ui';
 
 export default function ImpactChart({ categories }: { categories: CategoryMetric[] }) {
+  useLocale();
   const hasAnyData = categories.some(
     (c) => c.requested > 0 || c.allocated > 0 || c.delivered > 0 || c.available > 0,
   );
 
   if (!hasAnyData) {
     return (
-      <EmptyState icon={<BarChart3 size={28} aria-hidden="true" />} title="No item activity yet">
-        When requests, allocations, or stock counts are recorded in this workspace, category bars appear here
-        automatically.
-      </EmptyState>
+      <EmptyState icon={<BarChart3 size={28} aria-hidden="true" />} title={t("No item activity yet")}>{t("When requests, allocations, or stock counts are recorded in this workspace, category bars appear here automatically.")+" "}</EmptyState>
     );
   }
 
@@ -34,7 +33,7 @@ export default function ImpactChart({ categories }: { categories: CategoryMetric
   return (
     <div
       style={{ width: '100%', height: 270, minWidth: 0 }}
-      aria-label="Requested, allocated, and delivered units by category. Unlike units are shown separately."
+      aria-label={t("Requested, allocated, and delivered units by category. Unlike units are shown separately.")}
     >
       <ResponsiveContainer width="100%" height={270}>
         <BarChart data={data} margin={{ left: -10, right: 12, top: 10, bottom: 12 }}>

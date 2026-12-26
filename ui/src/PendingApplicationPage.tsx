@@ -1,3 +1,4 @@
+import {t,useLocale} from "./i18n/index";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
 import { classifyApplication, createLatestRequest } from './safetyHelpers.mjs';
@@ -18,6 +19,7 @@ export default function PendingApplicationPage({
   workspaceId: string;
   onBack: () => void;
 }) {
+  useLocale();
   const [status, setStatus] = useState<OwnStatus | null>(null);
   const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(true);
@@ -57,7 +59,7 @@ export default function PendingApplicationPage({
     error: 'Unable to check your application.', missing: 'No active application found.',
   };
   const retry = <Button variant="secondary" full disabled={loading} onClick={() => void refresh()}>
-    <RefreshCw size={15} /> {loading ? 'Checking…' : 'Refresh status'}
+    <RefreshCw size={15} /> {loading ? t("Checking…") : t("Refresh status")}
   </Button>;
   function back() { requests.current.cancel(); polling.current = false; onBack(); }
 
@@ -66,12 +68,12 @@ export default function PendingApplicationPage({
       <header className="auth-topbar">
         <a className="auth-brand" href="/">
           <BrandMark size={34} />
-          <span><strong>Madad<span>Mesh</span></strong><small>Application Status</small></span>
+          <span><strong>Madad<span>Mesh</span></strong><small>{t("Application Status")}</small></span>
         </a>
         <Button size="sm" variant="secondary" onClick={() => {
           requests.current.cancel(); polling.current = false;
           void signOutAccount().then(() => location.assign('/')).catch(() => setFailure('Could not sign out.'));
-        }}>Sign out</Button>
+        }}>{t("Sign out")}</Button>
       </header>
       <main className="auth-centered">
         <section className="auth-panel">
@@ -80,34 +82,31 @@ export default function PendingApplicationPage({
           </div>
           <div>
             <StatusBadge value={approved ? 'approved' : declined ? 'rejected' : pending ? 'pending' : 'neutral'}
-              label={approved ? 'Approved' : declined ? 'Declined' : pending ? 'Awaiting coordinator review' : expired ? 'Expired' : result === 'loading' ? 'Checking status' : 'Status unavailable'} />
+              label={approved ? t("Approved") : declined ? t("Declined") : pending ? t("Awaiting coordinator review") : expired ? t("Expired") : result === 'loading' ? t("Checking status") : t("Status unavailable")} />
           </div>
-          <h1 className="auth-center-title" role="status">{expired ? 'Your application expired.' : titles[result]}</h1>
+          <h1 className="auth-center-title" role="status">{expired ? t("Your application expired.") : titles[result]}</h1>
           {approved ? (
             <>
-              <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
-                You now have authorized access as <strong>{status!.memberRole}</strong>.
+              <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>{t("You now have authorized access as")+" "}<strong>{status!.memberRole}</strong>.
               </p>
-              <a className="mm-btn mm-btn--primary mm-btn--full" href={'/portal?' + new URLSearchParams({ apply: status!.memberRole!, workspace: workspaceId })}>Open workspace</a>
+              <a className="mm-btn mm-btn--primary mm-btn--full" href={'/portal?' + new URLSearchParams({ apply: status!.memberRole!, workspace: workspaceId })}>{t("Open workspace")}</a>
             </>
           ) : declined ? (
-            <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>The coordinator reviewed and declined this application.</p>
+            <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>{t("The coordinator reviewed and declined this application.")}</p>
           ) : pending ? (
             <>
-              <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
-                Access is never granted automatically. This page refreshes every 12 seconds while open.
-              </p>
+              <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>{t("Access is never granted automatically. This page refreshes every 12 seconds while open.")+" "}</p>
               {retry}
             </>
           ) : result === 'error' ? retry : result === 'missing' ? (
             <>
               <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
-                {expired ? 'The application is no longer pending. Return to apply again if registration is open.' : 'Your access may have been removed, or no application was submitted for this network.'}
+                {expired ? t("The application is no longer pending. Return to apply again if registration is open.") : t("Your access may have been removed, or no application was submitted for this network.")}
               </p>
               {retry}
             </>
-          ) : <p>Retrieving your current application status.</p>}
-          <Button variant="secondary" full onClick={back}>Return to application desk</Button>
+          ) : <p>{t("Retrieving your current application status.")}</p>}
+          <Button variant="secondary" full onClick={back}>{t("Return to application desk")}</Button>
           {failure && <Banner tone="error" role="alert">{failure}</Banner>}
         </section>
       </main>

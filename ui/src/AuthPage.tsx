@@ -1,3 +1,4 @@
+import {t,useLocale} from "./i18n/index";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -50,6 +51,7 @@ const genericMail =
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 function AuthChrome({ children }: { children: ReactNode }) {
+  useLocale();
   return (
     <div className="auth-page">
       <header className="auth-topbar">
@@ -59,18 +61,14 @@ function AuthChrome({ children }: { children: ReactNode }) {
             <strong>
               Madad<span>Mesh</span>
             </strong>
-            <small>Civic Aid Coordination</small>
+            <small>{t("Civic Aid Coordination")}</small>
           </span>
         </a>
         <a className="mm-btn mm-btn--secondary mm-btn--sm" href="/">
-          <ArrowLeft size={14} aria-hidden="true" />
-          Public website
-        </a>
+          <ArrowLeft size={14} aria-hidden="true" />{t("Public website")+" "}</a>
       </header>
       {children}
-      <footer className="auth-footer">
-        MadadMesh · Server-authorized role access · Private participant records
-      </footer>
+      <footer className="auth-footer">{t("MadadMesh · Server-authorized role access · Private participant records")+" "}</footer>
     </div>
   );
 }
@@ -84,6 +82,7 @@ function CenterCard({
   icon?: ReactNode;
   children: ReactNode;
 }) {
+  useLocale();
   return (
     <AuthChrome>
       <main className="auth-centered">
@@ -103,6 +102,7 @@ function CenterCard({
 }
 
 export function MfaGate({session,manage=false,admin=false}:{session:AuthSession;manage?:boolean;admin?:boolean}){
+  useLocale();
  const enrolled=!!session.account?.mfa?.enrolled,verified=!!session.account?.mfa?.verified;
  const setup=!enrolled||(manage&&verified);
  const [password,setPassword]=useState(''),[code,setCode]=useState(''),[secret,setSecret]=useState(''),[recovery,setRecovery]=useState<string[]>([]),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -120,22 +120,22 @@ export function MfaGate({session,manage=false,admin=false}:{session:AuthSession;
   }catch(e){setError(errText(e,'Security verification failed. Try again.'))}finally{setBusy(false);operation.current=false}
  }
  const done=()=>location.assign(admin?'/admin':'/portal'+location.search);
- return <CenterCard title={recovery.length?'Save your recovery codes':setup?(enrolled?'Replace authenticator':'Set up two-step verification'):'Two-step verification'} icon={<ShieldCheck size={24} aria-hidden="true"/>}>
+ return <CenterCard title={recovery.length?t("Save your recovery codes"):setup?(enrolled?t("Replace authenticator"):t("Set up two-step verification")):t("Two-step verification")} icon={<ShieldCheck size={24} aria-hidden="true"/>}>
   {recovery.length?<div className="mm-stack">
-    <Banner tone="warn">These eight one-time recovery codes are shown only now. Store them privately in a password manager or offline. Do not share them. Replacing your authenticator invalidates previous codes.</Banner>
-    <div className="mm-stack" aria-label="Recovery codes">{recovery.map(c=><code key={c}>{c}</code>)}</div>
-    <label className="mm-check-row"><input type="checkbox" checked={saved} onChange={e=>setSaved(e.target.checked)}/><span>I saved my recovery codes securely.</span></label>
-    <Button full disabled={!saved} onClick={done}>Continue to workspace</Button>
+    <Banner tone="warn">{t("These eight one-time recovery codes are shown only now. Store them privately in a password manager or offline. Do not share them. Replacing your authenticator invalidates previous codes.")}</Banner>
+    <div className="mm-stack" aria-label={t("Recovery codes")}>{recovery.map(c=><code key={c}>{c}</code>)}</div>
+    <label className="mm-check-row"><input type="checkbox" checked={saved} onChange={e=>setSaved(e.target.checked)}/><span>{t("I saved my recovery codes securely.")}</span></label>
+    <Button full disabled={!saved} onClick={done}>{t("Continue to workspace")}</Button>
   </div>:<form className="mm-form" onSubmit={submit}>
-    <p className="mm-field-hint">{setup?(secret?'In your authenticator app, add a time-based account named MadadMesh using this setup key. Enter the six-digit code.':'Confirm your password to set up a private authenticator. Coordinator access requires it.'): 'Enter your six-digit authenticator code or unused recovery code. Verification expires after 30 minutes.'}</p>
-    {setup&&!secret?<Field label="Current password"><Input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} required/></Field>:<>
-      {secret&&<Field label="Authenticator setup key"><Input readOnly value={secret} autoComplete="off"/></Field>}
-      <Field label={setup?'Authenticator code':'Authenticator or recovery code'}><Input type="text" autoComplete="one-time-code" inputMode={setup?'numeric':'text'} value={code} onChange={e=>setCode(e.target.value)} maxLength={setup?6:40} required/></Field>
+    <p className="mm-field-hint">{setup?(secret?t("In your authenticator app, add a time-based account named MadadMesh using this setup key. Enter the six-digit code."):t("Confirm your password to set up a private authenticator. Coordinator access requires it.")): t("Enter your six-digit authenticator code or unused recovery code. Verification expires after 30 minutes.")}</p>
+    {setup&&!secret?<Field label={t("Current password")}><Input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} required/></Field>:<>
+      {secret&&<Field label={t("Authenticator setup key")}><Input readOnly value={secret} autoComplete="off"/></Field>}
+      <Field label={setup?t("Authenticator code"):t("Authenticator or recovery code")}><Input type="text" autoComplete="one-time-code" inputMode={setup?'numeric':'text'} value={code} onChange={e=>setCode(e.target.value)} maxLength={setup?6:40} required/></Field>
     </>}
-    <Button type="submit" full disabled={busy}>{busy?'Checking…':setup&&!secret?'Get setup key':setup?'Confirm authenticator':'Verify code'}</Button>
-    {secret&&<Button variant="secondary" disabled={busy} onClick={()=>{setSecret('');setCode('')}}>Start again</Button>}
-    {manage&&verified&&<Button variant="secondary" disabled={busy} onClick={done}>Cancel</Button>}
-    <Button variant="secondary" full disabled={busy} onClick={async()=>{try{await signOutAccount();location.assign(admin?'/admin':'/login')}catch{setError('Could not sign out. Try again.')}}}>Sign out</Button>
+    <Button type="submit" full disabled={busy}>{busy?t("Checking…"):setup&&!secret?t("Get setup key"):setup?t("Confirm authenticator"):t("Verify code")}</Button>
+    {secret&&<Button variant="secondary" disabled={busy} onClick={()=>{setSecret('');setCode('')}}>{t("Start again")}</Button>}
+    {manage&&verified&&<Button variant="secondary" disabled={busy} onClick={done}>{t("Cancel")}</Button>}
+    <Button variant="secondary" full disabled={busy} onClick={async()=>{try{await signOutAccount();location.assign(admin?'/admin':'/login')}catch{setError('Could not sign out. Try again.')}}}>{t("Sign out")}</Button>
   </form>}
   {error&&<Banner tone="error" role="alert">{error}</Banner>}
  </CenterCard>;
@@ -154,6 +154,7 @@ export function VerificationPending({
   mailConfigured?: boolean;
   verificationDelivery?: 'accepted' | 'uncertain';
 }) {
+  useLocale();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -173,28 +174,18 @@ export function VerificationPending({
   };
 
   return (
-    <CenterCard title="Verify your email address" icon={<Mail size={20} aria-hidden="true" />}>
-      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
-        Email verification is required before entering a workspace.
-      </p>
+    <CenterCard title={t("Verify your email address")} icon={<Mail size={20} aria-hidden="true" />}>
+      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>{t("Email verification is required before entering a workspace.")+" "}</p>
       <div className="auth-email-chip">{accountEmail}</div>
 
       {mailConfigured === false ? (
-        <Banner tone="warn">
-          Verification email service is temporarily unavailable. Access remains pending until a valid link can
-          be used.
-        </Banner>
+        <Banner tone="warn">{t("Verification email service is temporarily unavailable. Access remains pending until a valid link can be used.")+" "}</Banner>
       ) : (
-        <Banner tone="info">
-          Open the verification link in your inbox if it arrives. Email verification confirms address possession only—it
-          does not certify identity or grant coordinator approval.
-        </Banner>
+        <Banner tone="info">{t("Open the verification link in your inbox if it arrives. Email verification confirms address possession only—it does not certify identity or grant coordinator approval.")+" "}</Banner>
       )}
 
       {verificationDelivery === 'uncertain' && (
-        <Banner tone="warn" role="status">
-          Email delivery could not be confirmed. The original link remains valid if it arrives; check your inbox and spam folder before requesting another.
-        </Banner>
+        <Banner tone="warn" role="status">{t("Email delivery could not be confirmed. The original link remains valid if it arrives; check your inbox and spam folder before requesting another.")+" "}</Banner>
       )}
 
       <div className="mm-stack" style={{ gap: '0.6rem' }}>
@@ -204,11 +195,9 @@ export function VerificationPending({
           disabled={busy || !accountEmail || mailConfigured === false}
           onClick={() => void retry()}
         >
-          {busy ? 'Requesting link…' : 'Resend verification link'}
+          {busy ? t("Requesting link…") : t("Resend verification link")}
         </Button>
-        <a className="mm-btn mm-btn--secondary mm-btn--full" href={continueHref || (admin ? '/admin' : '/portal')}>
-          Continue after verifying
-        </a>
+        <a className="mm-btn mm-btn--secondary mm-btn--full" href={continueHref || (admin ? '/admin' : '/portal')}>{t("Continue after verifying")+" "}</a>
         <Button
           variant="secondary"
           full
@@ -221,9 +210,7 @@ export function VerificationPending({
               setError('Unable to sign out. Try again.');
             }
           }}
-        >
-          Use a different account
-        </Button>
+        >{t("Use a different account")+" "}</Button>
       </div>
 
       {notice && (
@@ -241,6 +228,7 @@ export function VerificationPending({
 }
 
 export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
+  useLocale();
   const token = useRef(new URLSearchParams(location.hash.slice(1)).get('token') || '');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -283,41 +271,35 @@ export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
 
   return (
     <CenterCard
-      title={reset ? 'Choose a new password' : 'Confirm email verification'}
+      title={reset ? t("Choose a new password") : t("Confirm email verification")}
       icon={done ? <CheckCircle2 size={20} aria-hidden="true" /> : <LockKeyhole size={20} aria-hidden="true" />}
     >
       {done ? (
         <>
-          <Banner tone="good" title={reset ? 'Password updated' : 'Email verified'} role="status">
+          <Banner tone="good" title={reset ? t("Password updated") : t("Email verified")} role="status">
             {reset
-              ? 'Sign in with your new password. Earlier sessions have been invalidated.'
-              : 'You can now sign in and continue your application. Coordinator approval remains a separate step.'}
+              ? t("Sign in with your new password. Earlier sessions have been invalidated.")
+              : t("You can now sign in and continue your application. Coordinator approval remains a separate step.")}
           </Banner>
-          <a className="mm-btn mm-btn--primary mm-btn--full" href="/login">
-            Go to sign in
-          </a>
+          <a className="mm-btn mm-btn--primary mm-btn--full" href="/login">{t("Go to sign in")+" "}</a>
         </>
       ) : (
         <>
           <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--ink-secondary)' }}>
             {reset
-              ? 'Enter a new, unique password of at least 12 characters.'
-              : 'Confirm below to verify possession of this email address.'}
+              ? t("Enter a new, unique password of at least 12 characters.")
+              : t("Confirm below to verify possession of this email address.")}
           </p>
           {!token.current ? (
             <>
-              <Banner tone="error" role="alert">
-                This link is missing its verification token.
-              </Banner>
-              <a className="mm-btn mm-btn--secondary mm-btn--full" href="/login">
-                Return to sign in
-              </a>
+              <Banner tone="error" role="alert">{t("This link is missing its verification token.")+" "}</Banner>
+              <a className="mm-btn mm-btn--secondary mm-btn--full" href="/login">{t("Return to sign in")+" "}</a>
             </>
           ) : (
             <form className="mm-form" onSubmit={submit}>
               {reset && (
                 <>
-                  <Field label="New password">
+                  <Field label={t("New password")}>
                     <div className="auth-password-wrap">
                       <Input
                         type={show ? 'text' : 'password'}
@@ -331,14 +313,14 @@ export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
                       <button
                         type="button"
                         className="auth-eye-btn"
-                        aria-label={show ? 'Hide password' : 'Show password'}
+                        aria-label={show ? t("Hide password") : t("Show password")}
                         onClick={() => setShow((v) => !v)}
                       >
                         {show ? <EyeOff size={17} /> : <Eye size={17} />}
                       </button>
                     </div>
                   </Field>
-                  <Field label="Confirm new password">
+                  <Field label={t("Confirm new password")}>
                     <Input
                       type={show ? 'text' : 'password'}
                       autoComplete="new-password"
@@ -352,7 +334,7 @@ export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
                 </>
               )}
               <Button type="submit" variant="primary" full disabled={busy}>
-                {busy ? 'Please wait…' : reset ? 'Reset password' : 'Verify email'}
+                {busy ? t("Please wait…") : reset ? t("Reset password") : t("Verify email")}
               </Button>
             </form>
           )}
@@ -368,6 +350,7 @@ export function EmailVerificationPage({ reset = false }: { reset?: boolean }) {
 }
 
 export default function AuthPage({ admin = false }: { admin?: boolean }) {
+  useLocale();
   const params = new URLSearchParams(location.search);
   const initial = params.get('role') || params.get('apply');
   const [role, setRole] = useState<Role | ''>(
@@ -493,29 +476,27 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
         >
           <p className="auth-eyebrow">
             <ShieldCheck size={15} aria-hidden="true" />
-            <span>{admin ? 'Coordinator Administration' : 'Participant Portal'}</span>
+            <span>{admin ? t("Coordinator Administration") : t("Participant Portal")}</span>
           </p>
-          <h1>{admin ? 'Coordinator sign in.' : 'Select your role.'}</h1>
+          <h1>{admin ? t("Coordinator sign in.") : t("Select your role.")}</h1>
           <p>
             {admin
-              ? 'Authorized coordinator access only. Creating a new network workspace requires the private setup code.'
-              : 'Use your own email and password. Selecting a role starts an application—access is only granted after coordinator review.'}
+              ? t("Authorized coordinator access only. Creating a new network workspace requires the private setup code.")
+              : t("Use your own email and password. Selecting a role starts an application—access is only granted after coordinator review.")}
           </p>
 
           {admin ? (
             <figure className="auth-admin-photo">
               <img
                 src="/assets/hero-coordination.jpg"
-                alt="Sunlit community courtyard prepared for organized aid coordination"
+                alt={t("Sunlit community courtyard prepared for organized aid coordination")}
                 width={1376}
                 height={768}
               />
-              <figcaption>
-                Separate coordinator entrance. Email verification does not grant administrator permissions.
-              </figcaption>
+              <figcaption>{t("Separate coordinator entrance. Email verification does not grant administrator permissions.")+" "}</figcaption>
             </figure>
           ) : (
-            <div className="auth-roles" role="group" aria-label="Participant roles">
+            <div className="auth-roles" role="group" aria-label={t("Participant roles")}>
               {cards.map(({ id, name, desc, Icon }) => {
                 const chosen = role === id;
                 return (
@@ -531,8 +512,8 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
                       <Icon size={18} aria-hidden="true" />
                     </span>
                     <span className="auth-role-copy">
-                      <strong>{name}</strong>
-                      <small>{desc}</small>
+                      <strong>{t(name)}</strong>
+                      <small>{t(desc)}</small>
                     </span>
                     {chosen && <CheckCircle2 size={18} color="var(--teal)" aria-hidden="true" />}
                   </button>
@@ -554,24 +535,24 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
             </div>
             <h2>
               {mode === 'register'
-                ? 'Create your account'
+                ? t("Create your account")
                 : mode === 'forgot'
-                  ? 'Reset your password'
-                  : 'Welcome back'}
+                  ? t("Reset your password")
+                  : t("Welcome back")}
             </h2>
             <p>
               {mode === 'forgot'
-                ? 'Enter your account email to request a single-use reset link.'
+                ? t("Enter your account email to request a single-use reset link.")
                 : admin
-                  ? 'Sign in to manage your authorized workspace.'
-                  : 'Sign in to your selected role or register a new account.'}
+                  ? t("Sign in to manage your authorized workspace.")
+                  : t("Sign in to your selected role or register a new account.")}
             </p>
           </div>
 
           {sessionError && <Banner tone="error" role="alert">{sessionError}</Banner>}
           {existing?.authenticated && (
             <div className="auth-existing">
-              <p>Signed in as {existing.account?.email}</p>
+              <p>{t("Signed in as")+" "}{existing.account?.email}</p>
               <div className="mm-actions">
                 <Button
                   size="sm"
@@ -583,8 +564,7 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
                     if(existing.verificationRequired&&!existing.account?.emailVerified)setPending({session:existing,href,email:existing.account?.email||email});
                     else location.assign(href);
                   }}
-                >
-                  Continue as {role || 'coordinator'}
+                >{t("Continue as")+" "}{t(role || "coordinator")}
                 </Button>
                 <Button
                   size="sm"
@@ -602,24 +582,18 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
                       operation.current=false;if(mounted.current)setBusy(false);
                     }
                   }}
-                >
-                  Use different account
-                </Button>
+                >{t("Use different account")+" "}</Button>
               </div>
             </div>
           )}
 
-          <div className="auth-tabs" role="group" aria-label="Account mode">
-            <button type="button" disabled={busy} aria-pressed={mode === 'login'} onClick={() => changeMode('login')}>
-              Sign in
-            </button>
-            <button type="button" disabled={busy} aria-pressed={mode === 'register'} onClick={() => changeMode('register')}>
-              Register
-            </button>
+          <div className="auth-tabs" role="group" aria-label={t("Account mode")}>
+            <button type="button" disabled={busy} aria-pressed={mode === 'login'} onClick={() => changeMode('login')}>{t("Sign in")+" "}</button>
+            <button type="button" disabled={busy} aria-pressed={mode === 'register'} onClick={() => changeMode('register')}>{t("Register")+" "}</button>
           </div>
 
           <form onSubmit={submit} className="mm-form">
-            <Field label="Email address">
+            <Field label={t("Email address")}>
               <Input
                 type="email"
                 value={email}
@@ -633,7 +607,7 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
             </Field>
 
             {mode !== 'forgot' && (
-              <Field label="Password">
+              <Field label={t("Password")}>
                 <div className="auth-password-wrap">
                   <Input
                     type={show ? 'text' : 'password'}
@@ -644,13 +618,13 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
                     maxLength={128}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                    placeholder="At least 12 characters"
+                    placeholder={t("At least 12 characters")}
                   />
                   <button
                     type="button"
                     className="auth-eye-btn"
                     disabled={busy}
-                    aria-label={show ? 'Hide password' : 'Show password'}
+                    aria-label={show ? t("Hide password") : t("Show password")}
                     onClick={() => setShow((v) => !v)}
                   >
                     {show ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -661,7 +635,7 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
 
             {mode === 'register' && (
               <>
-                <Field label="Confirm password">
+                <Field label={t("Confirm password")}>
                   <Input
                     type={show ? 'text' : 'password'}
                     value={confirm}
@@ -681,10 +655,7 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
                     required
                     onChange={(e) => setConsent(e.target.checked)}
                   />
-                  <span>
-                    I agree to use my email as my sign-in identifier. I understand the coordinator must
-                    independently approve my role.
-                  </span>
+                  <span>{t("I agree to use my email as my sign-in identifier. I understand the coordinator must independently approve my role.")+" "}</span>
                 </label>
               </>
             )}
@@ -708,12 +679,12 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
               disabled={busy || (mode !== 'forgot' && !admin && !role)}
             >
               {busy
-                ? 'Please wait…'
+                ? t("Please wait…")
                 : mode === 'register'
-                  ? 'Create account'
+                  ? t("Create account")
                   : mode === 'forgot'
-                    ? 'Request reset link'
-                    : 'Sign in'}
+                    ? t("Request reset link")
+                    : t("Sign in")}
             </Button>
           </form>
 
@@ -724,9 +695,7 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
               disabled={busy}
               style={{ justifySelf: 'start', paddingInline: 0 }}
               onClick={() => changeMode('forgot')}
-            >
-              Forgot your password?
-            </button>
+            >{t("Forgot your password?")+" "}</button>
           )}
           {mode === 'forgot' && (
             <button
@@ -735,23 +704,17 @@ export default function AuthPage({ admin = false }: { admin?: boolean }) {
               disabled={busy}
               style={{ justifySelf: 'start', paddingInline: 0 }}
               onClick={() => changeMode('login')}
-            >
-              Back to sign in
-            </button>
+            >{t("Back to sign in")+" "}</button>
           )}
 
-          <p className="mm-field-hint">
-            Email verification proves address control only—never independent identity or coordinator approval.
-          </p>
+          <p className="mm-field-hint">{t("Email verification proves address control only—never independent identity or coordinator approval.")+" "}</p>
 
           {admin && existing?.verificationEnforced === false && (
             <a
               className="mm-btn mm-btn--secondary mm-btn--full"
               href="/signin-with-chatgpt?return_to=%2Fadmin"
               target="_top"
-            >
-              Existing coordinator: sign in with ChatGPT
-            </a>
+            >{t("Existing coordinator: sign in with ChatGPT")+" "}</a>
           )}
         </motion.section>
       </main>
