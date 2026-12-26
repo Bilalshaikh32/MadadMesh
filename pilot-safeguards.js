@@ -1,3 +1,4 @@
+import {requestLimitViolation} from './request-policy.js';
 // Pilot-specific policy. Legacy workspaces do not acquire invented approvals.
 import {NetworkError,LIVE_CATEGORIES} from './network-engine.js';
 import {ZONES} from './engine.js';
@@ -242,7 +243,7 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
       if(t.neededBy&&!pilotFuture(t.neededBy,now))pilotFail(409,'The intake deadline has passed; request a new intake.');
       if(s.requests.length>=200)pilotFail(409,'Request capacity reached.');
       const r={id:pilotId(),requesterId:m.userId,category:t.category,quantity:t.quantity,zone:h.zone,publicHub:h.name,hubId:h.id,description:'',neededBy:t.neededBy,status:'open',createdAt:date,assistedIntakeId:t.id};
-      s.requests.push(r);t.status='claimed';t.requestId=r.id;t.claimedAt=date;delete t.claimHash;delete t.recovery;pilotAudit(s,m,action,t.id,now);return {id:r.id,requestId:r.id,status:'claimed'};
+      const violation=requestLimitViolation(s,r);if(violation)pilotFail(409,violation);s.requests.push(r);t.status='claimed';t.requestId=r.id;t.claimedAt=date;delete t.claimHash;delete t.recovery;pilotAudit(s,m,action,t.id,now);return {id:r.id,requestId:r.id,status:'claimed'};
     }
     case 'pilot.intake.recoveryRequest':{
       pilotAdmin(m);const t=pilotIntake(s,p.intakeId);pilotRecoverableIntake(s,t,now);

@@ -24,7 +24,7 @@ async function networkPage(store,url,options){
 const networkIdValid=id=>/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id||'');
 async function networkMemberView(store,id,uid){const r=await store.get(id);if(!r||!liveIsMember(r.state,uid))throw new NetworkError(404,'Workspace not found.');return r}
 function networkTokenMatch(expected,given){if(typeof expected!=='string'||!expected||typeof given!=='string'||given.length>256)return false;let mismatch=expected.length^given.length;for(let i=0;i<expected.length;i++)mismatch|=expected.charCodeAt(i)^(given.charCodeAt(i)||0);return mismatch===0}
-export async function handleNetwork(request,{store,identity,pepper,smokeToken,adminSetupToken,requireAdminSetup=false,requireAdminClaim=false,requireCoordinatorMfa=false,coordinatorMfa=false,maintenanceToken,rateLimitPublic,rateLimitAdmin,devMode=false,notificationOptions}={}){
+export async function handleNetwork(request,{store,identity,pepper,smokeToken,adminSetupToken,requireAdminSetup=false,requireAdminClaim=false,requireCoordinatorMfa=false,coordinatorMfa=false,maintenanceToken,rateLimitPublic,rateLimitAdmin,requireDurableLimits=false,devMode=false,notificationOptions}={}){
  try{
   const url=new URL(request.url),path=url.pathname;const method=request.method;
   if(path==='/api/network/status'&&method==='GET')return networkJSON({ready:!!store,authenticated:!!identity,mode:devMode?'local-development':'live',verificationConfigured:!!pepper,apiVersion:1});
@@ -43,7 +43,7 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
   const donationPath=path.match(/^\/api\/network\/public\/([^/]+)\/donation$/);
   if(donationPath&&method==='POST'){
     if(!store)return networkJSON({error:'Live network database is not configured.'},503);
-    const id=donationPath[1];if(!networkIdValid(id))throw new NetworkError(404,'Network not found.');if(rateLimitPublic&&!await rateLimitPublic('donation',id))throw new NetworkError(429,'Too many contribution attempts. Try again later.');
+    const id=donationPath[1];if(!networkIdValid(id))throw new NetworkError(404,'Network not found.');if(requireDurableLimits&&!rateLimitPublic)throw new NetworkError(503,'Abuse protection temporarily unavailable.');if(rateLimitPublic&&!await rateLimitPublic('donation',id))throw new NetworkError(429,'Too many contribution attempts. Try again later.');
     const input=await networkBody(request);
     for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const state=structuredClone(row.state);trackPrune(state);const result=await donationCreate(state,input);if(result.replayed)return networkJSON(result,200);if(await store.save(id,row.revision,state))return networkJSON(result,201)}
     return networkJSON({error:'Network changed. Please retry.'},409);
@@ -51,7 +51,7 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
   const assistedPath=path.match(/^\/api\/network\/public\/([^/]+)\/assisted$/);
   if(assistedPath&&method==='POST'){
     if(!store||!networkIdValid(assistedPath[1]))throw new NetworkError(404,'Assisted request reference unavailable.');
-    const input=await networkBody(request),id=assistedPath[1];if(rateLimitPublic&&!await rateLimitPublic('assisted',id))throw new NetworkError(429,'Too many request checks. Try again later.');
+    const input=await networkBody(request),id=assistedPath[1];if(requireDurableLimits&&!rateLimitPublic)throw new NetworkError(503,'Abuse protection temporarily unavailable.');if(rateLimitPublic&&!await rateLimitPublic('assisted',id))throw new NetworkError(429,'Too many request checks. Try again later.');
     for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Assisted request reference unavailable.');const state=structuredClone(row.state);const result=await applyGuestAssistedAction(state,input,{pepper});if(input.action==='status')return networkJSON(result);trackPrune(state);if(await store.save(id,row.revision,state))return networkJSON(result)}
     return networkJSON({error:'Network changed. Please retry.'},409);
   }
@@ -65,7 +65,7 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
    if(method==='POST'){
     assertMfa();
     const input=await networkBody(request);
-    if(rateLimitAdmin&&!await rateLimitAdmin(identity))throw new NetworkError(429,'Too many coordinator setup attempts. Wait before retrying.');
+    if(requireDurableLimits&&!rateLimitAdmin)throw new NetworkError(503,'Abuse protection temporarily unavailable.');if(rateLimitAdmin&&!await rateLimitAdmin(identity))throw new NetworkError(429,'Too many coordinator setup attempts. Wait before retrying.');
     if(requireAdminSetup&&!networkTokenMatch(adminSetupToken||'',input.adminSetupCode))throw new NetworkError(403,'Administrator setup requires the private setup code.');
     const s=newLiveWorkspace(input.name,identity);
     let r;
@@ -86,7 +86,7 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
   if(operation==='application'&&['GET','POST'].includes(method)){
     if(method==='GET'){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const mine=onboardingMine(row.state,identity);if(!mine.registrationOpen&&!mine.application&&!mine.memberRole)throw new NetworkError(404,'Network not found.');return networkJSON(mine)}
     const input=await networkBody(request);
-    if(rateLimitPublic&&(!await rateLimitPublic('application-ip',id)||!await rateLimitPublic('application',id+'|'+identity)))throw new NetworkError(429,'Too many application attempts. Try again later.');
+    if(requireDurableLimits&&!rateLimitPublic)throw new NetworkError(503,'Abuse protection temporarily unavailable.');if(rateLimitPublic&&(!await rateLimitPublic('application-ip',id)||!await rateLimitPublic('application',id+'|'+identity)))throw new NetworkError(429,'Too many application attempts. Try again later.');
     for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const state=structuredClone(row.state);trackPrune(state);const result=await onboardingApply(state,identity,input);if(await store.save(id,row.revision,state))return networkJSON({...onboardingMine(state,identity),result},201)}
     return networkJSON({error:'Network changed. Please retry.'},409);
   }

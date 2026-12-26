@@ -45,7 +45,7 @@ test('actual OTP binds partial receipt; approved remainder reconciles and can be
  s.members.push({id:'provider-member',userId:'provider',role:'provider',entityId:p},{id:'rider-member',userId:'rider',role:'rider',entityId:r},{id:'citizen-member',userId:'citizen',role:'citizen',entityId:null});
  await act('provider','stock.set',{providerId:p,category:'ration packs',quantity:30});
  const request=(await act('citizen','request.create',{category:'ration packs',quantity:10,zone:'Lyari',publicHub:'Test public centre'})).id;
- await act('citizen','request.match',{requestId:request});const a=s.allocations[0];
+ await act('owner','request.match',{requestId:request});const a=s.allocations[0];
  await act('provider','allocation.decide',{allocationId:a.id,accept:true});
  const m=(await act('owner','mission.dispatch',{requestId:request,riderId:r})).id;
  await act('rider','mission.accept',{missionId:m});await act('provider','tracking.providerConfirm',{missionId:m,allocationId:a.id,confirmed:true});await act('rider','mission.pickup',{missionId:m});
@@ -60,7 +60,7 @@ test('actual OTP binds partial receipt; approved remainder reconciles and can be
  await act('owner','mission.reconcile',{missionId:m,confirmed:true,outcomes:[{allocationId:residual.id,returned:3,lost:2}]});
  assert.equal(s.missions[0].status,'partially-delivered');assert.equal(s.requests[0].status,'open');assert.equal(s.providers[0].stock['ration packs'],20);assert.equal(s.allocations.find(x=>x.status==='delivered').qty,5);
  await act('provider','stock.set',{providerId:p,category:'ration packs',quantity:23});
- const match=await act('citizen','request.match',{requestId:request});assert.equal(match.remaining,0);
+ const match=await act('owner','request.match',{requestId:request});assert.equal(match.remaining,0);
  const next=s.allocations.find(x=>x.status==='reserved');assert.equal(next.qty,5);
  await act('provider','allocation.decide',{allocationId:next.id,accept:true});
  const second=(await act('owner','mission.dispatch',{requestId:request,riderId:r})).id;assert.notEqual(second,m);
@@ -75,7 +75,7 @@ test('rescheduling is audited and cannot override physical handoff',async()=>{
  await act('provider','stock.set',{providerId:provider,category:'ration packs',quantity:2});
  const request=(await act('citizen','request.create',{category:'ration packs',quantity:2,zone:'Lyari',publicHub:'Centre'})).id;const future=new Date(Date.now()+3600000).toISOString();
  await act('citizen','request.reschedule',{requestId:request,neededBy:future});assert.equal(s.requests[0].neededBy,future);
- await act('citizen','request.match',{requestId:request});await act('provider','allocation.decide',{allocationId:s.allocations[0].id,accept:true});
+ await act('owner','request.match',{requestId:request});await act('provider','allocation.decide',{allocationId:s.allocations[0].id,accept:true});
  const mission=(await act('owner','mission.dispatch',{requestId:request,riderId:rider})).id;await act('owner','mission.reschedule',{missionId:mission,pickupAt:future});assert.equal(s.missions[0].scheduledPickupAt,future);
  await act('rider','mission.accept',{missionId:mission});await assert.rejects(()=>act('provider','tracking.providerConfirm',{missionId:mission,allocationId:s.allocations[0].id,confirmed:true}),e=>e.status===409);s.missions[0].scheduledPickupAt=new Date(Date.now()-1000).toISOString();await act('provider','tracking.providerConfirm',{missionId:mission,allocationId:s.allocations[0].id,confirmed:true});
  await assert.rejects(()=>act('owner','mission.reschedule',{missionId:mission,pickupAt:new Date(Date.now()+7200000).toISOString()}),e=>e.status===409);

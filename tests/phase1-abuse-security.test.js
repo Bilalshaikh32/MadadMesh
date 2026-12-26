@@ -1,4 +1,4 @@
-// RED-only pilot security regressions, against the actual Worker and in-memory D1 adapter.
+// Pilot security regressions (initially reproduced failing on the base commit), against the actual Worker and in-memory D1 adapter.
 // Every account, email, location, invitation and inventory record is a synthetic fixture.
 // No production endpoint, network call or database is accessed.
 import test from 'node:test';
@@ -7,7 +7,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createWorker} from '../worker-runtime.js';
 import {D1LiveStore} from '../network-store-d1.js';
-import {newLiveWorkspace,applyLiveAction,joinLiveWorkspace,liveAllocated,liveFreshAvailable} from '../network-engine.js';
+import {newLiveWorkspace,applyLiveAction,joinLiveWorkspace,liveAllocated,liveFreshAvailable,liveSweepSla,liveView} from '../network-engine.js';
 import {enrollTestMfa} from './mfa-test-helpers.js';
 
 const origin='https://phase1-audit.example.test';
@@ -85,13 +85,20 @@ test('RED 1: unapproved citizen request must not reserve stock (970-unit hoardin
   await enrollTestMfa(f.send,admin.cookie,password);
   const citizen=await f.account('recipient-a@example.test'),urgent=await f.account('recipient-b@example.test');
   const {s,hub,provider}=await f.pilot(admin,[citizen,urgent]);await f.store.create(s);
-  const request=(await responseJson(await f.act(s.id,citizen,'request.create',{category:'ration packs',quantity:970,hubId:hub,zone:'Lyari'}),200)).result.id;
+  const attemptedCreate=await f.act(s.id,citizen,'request.create',{category:'ration packs',quantity:970,hubId:hub,zone:'Lyari'});
+  assert.equal(attemptedCreate.status,409,'oversize new request must be rejected');
+  // Preserve the original 970-unit attack against an old persisted request:
+  // pre-upgrade records can already exist and must not acquire implicit approval.
+  const old=await f.store.get(s.id),request=crypto.randomUUID();
+  old.state.requests.push({id:request,requesterId:citizen.id,category:'ration packs',quantity:970,hubId:hub,zone:'Lyari',publicHub:'Fixture community centre',status:'open',createdAt:new Date().toISOString()});
+  assert.equal(await f.store.save(s.id,old.revision,old.state),true);
   const attempt=await f.act(s.id,citizen,'request.match',{requestId:request});
   const beforeUrgent=(await f.store.get(s.id)).state,held=liveAllocated(beforeUrgent,request),free=liveFreshAvailable(beforeUrgent,beforeUrgent.providers.find(p=>p.id===provider),'ration packs');
   const urgentId=(await responseJson(await f.act(s.id,urgent,'request.create',{category:'ration packs',quantity:30,hubId:hub,zone:'Lyari',neededBy:new Date(Date.now()+600000).toISOString()}),200)).result.id;
   const urgentMatch=await f.act(s.id,admin,'request.match',{requestId:urgentId});
   const later=(await f.store.get(s.id)).state,urgentAllocated=liveAllocated(later,urgentId);
   t.diagnostic(JSON.stringify({citizenMatchStatus:attempt.status,unapprovedReserved:held,freeBeforeUrgent:free,urgentMatchStatus:urgentMatch.status,urgentAllocated}));
+  assert.equal(attempt.status,403);assert.equal(urgentMatch.status,200);assert.equal(urgentAllocated,30);
   assert.equal(held,0,'unapproved citizen request must reserve zero units');
   assert.equal(free,970,'unapproved request must not reduce safe available inventory');
  }finally{f.db.close()}
@@ -184,5 +191,112 @@ test('RED 4d: missing limiter pepper must fail closed on verified coordinator wo
   t.diagnostic(JSON.stringify({http:response.status,workspaces:rows}));
   assert.equal(response.status,503,'valid MFA and setup code must not bypass missing durable rate limiter');
   assert.equal(rows,0,'no coordinator workspace created when limiter is unavailable');
+ }finally{f.db.close()}
+});
+
+test('recipient quotas: rejected oversize, cumulative category units and fourth active request',async()=>{
+ const s=newLiveWorkspace('Quota fixture','admin');
+ const invite=await applyLiveAction(s,'admin','member.invite',{role:'citizen'});await joinLiveWorkspace(s,'citizen',invite.inviteCode);
+ const create=(quantity,category='ration packs')=>applyLiveAction(s,'citizen','request.create',{quantity,category,zone:'Lyari',publicHub:'Fixture hall'});
+ await assert.rejects(create(51),e=>e.status===409);
+ await create(25);await create(25);
+ await assert.rejects(create(1),e=>e.status===409);
+ await create(1,'bottled water');
+ await assert.rejects(create(1,'blankets'),e=>e.status===409);
+});
+
+test('coordinator-only approval and rematch gate for legacy unapproved reservations',async()=>{
+ const f=await fixture();try{
+ const {s,hub}=await f.pilot({id:'admin'});
+ const provider2=(await applyLiveAction(s,'admin','provider.create',{name:'Fixture alternate',zone:'Saddar'})).id;
+ const invite=await applyLiveAction(s,'admin','member.invite',{role:'provider',entityId:provider2});await joinLiveWorkspace(s,'fixture-alternate',invite.inviteCode);
+ await applyLiveAction(s,'fixture-alternate','pilot.provider.submit',{providerId:provider2,organizationType:'charity',organizationName:'Fixture alternate',contactName:'Fixture contact',contactEmail:'alt@example.test',evidenceReference:'fixture-evidence'});
+ await applyLiveAction(s,'admin','pilot.provider.review',{providerId:provider2,decision:'approved',evidenceReviewed:true,expiresAt:future(),reviewReference:'fixture-review'});
+ await applyLiveAction(s,'fixture-alternate','stock.set',{providerId:provider2,category:'ration packs',quantity:60,quality:{physicallyConfirmed:true,safeQuantity:60,condition:'intact',expiryAt:future(),reference:'fixture-count',batchId:'ALT-FIXTURE-LOT',sourceReference:'fixture-source'}});
+ const req=(await applyLiveAction(s,'admin','request.create',{category:'ration packs',quantity:30,hubId:hub})).id;
+ const result=await applyLiveAction(s,'admin','request.match',{requestId:req});
+ assert.ok(s.requests.find(r=>r.id===req).approval?.approvedAt);
+ assert.equal(result.remaining,0);
+ delete s.requests.find(r=>r.id===req).approval; // simulated pre-upgrade record
+ const a=s.allocations[0];await applyLiveAction(s,'fixture-provider','allocation.decide',{allocationId:a.id,accept:false});
+ assert.equal(liveAllocated(s,req),0);
+ assert.equal(liveFreshAvailable(s,s.providers.find(p=>p.id===provider2),'ration packs'),60,'decline fallback cannot reserve alternate unapproved stock');
+ // A previously approved request can be rematched; simulate a legacy missing
+ // approval before its reservation deadline, then sweep.
+ await applyLiveAction(s,'admin','request.match',{requestId:req});
+ const next=s.allocations.find(a=>a.status==='reserved');assert.ok(next);
+ delete s.requests.find(r=>r.id===req).approval;next.respondBy=new Date(Date.now()-1000).toISOString();
+ assert.deepEqual(liveSweepSla(s),{reservationsExpired:1,offersExpired:0,rematched:0});
+ assert.equal(next.status,'cancelled');assert.equal(liveAllocated(s,req),0);
+ }finally{f.db.close()}
+});
+
+test('request limits configurable only by coordinator; exception reason audited and recipient view hides reason',async()=>{
+ const s=newLiveWorkspace('Controlled quota fixture','admin');
+ const invite=await applyLiveAction(s,'admin','member.invite',{role:'citizen'});await joinLiveWorkspace(s,'citizen',invite.inviteCode);
+ const create=(quantity,category='ration packs')=>applyLiveAction(s,'citizen','request.create',{quantity,category,zone:'Lyari',publicHub:'Fixture hall'});
+ await assert.rejects(applyLiveAction(s,'citizen','request.policy.configure',{activeRequests:10,outstandingUnitsPerCategory:1000}),e=>e.status===403);
+ await applyLiveAction(s,'admin','request.policy.configure',{activeRequests:4,outstandingUnitsPerCategory:100});
+ const first=(await create(75)).id;await assert.rejects(create(26),e=>e.status===409);
+ await applyLiveAction(s,'admin','request.policy.configure',{activeRequests:3,outstandingUnitsPerCategory:50});
+ await assert.rejects(applyLiveAction(s,'admin','request.match',{requestId:first}),e=>e.status===409);
+ assert.equal(s.requests[0].approval,undefined);
+ await applyLiveAction(s,'admin','request.match',{requestId:first,exceptionReason:'Coordinator reviewed unusually large household need'});
+ assert.equal(s.requests[0].approval.exceptionReason,'Coordinator reviewed unusually large household need');
+ assert.ok(s.events.some(e=>e.action==='request.approved'&&e.reference===first));
+ assert.equal(liveView(s,'citizen').requests[0].approvalStatus,'approved');assert.equal(liveView(s,'citizen').requests[0].approval,undefined);assert.ok(liveView(s,'admin').requests[0].approval.exceptionReason);
+ await applyLiveAction(s,'citizen','request.cancel',{requestId:first});assert.ok((await create(50)).id);
+});
+
+test('same-IP failures stay blocked; successful logins do not consume failure counter; unknown accounts get same response',async()=>{
+ const f=await fixture();try{
+  const victim=await f.account('login-fixture@example.test');
+  f.db.exec('DELETE FROM app_auth_limits');
+  for(let i=0;i<9;i++)assert.equal((await f.send('/api/auth/login',{email:victim.email,password},undefined,{ip:'198.51.100.42'})).status,200);
+  for(let i=0;i<8;i++){
+   const known=await f.send('/api/auth/login',{email:victim.email,password:'fixture-invalid-password'},undefined,{ip:'203.0.113.100'});
+   const unknown=await f.send('/api/auth/login',{email:'missing@example.test',password:'fixture-invalid-password'},undefined,{ip:'203.0.113.100'});
+   assert.equal(known.status,401);assert.equal(unknown.status,401);assert.deepEqual(await known.json(),await unknown.json());
+  }
+  assert.equal((await f.send('/api/auth/login',{email:victim.email,password},undefined,{ip:'203.0.113.100'})).status,429);
+  assert.equal((await f.send('/api/auth/login',{email:victim.email,password},undefined,{ip:'198.51.100.42'})).status,200);
+  // Simulate the independent service-wide budget already consumed by many
+  // sources in the current window. No raw email/IP in durable login keys.
+  f.db.prepare("INSERT INTO app_auth_limits(key,bucket,count) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET bucket=excluded.bucket,count=excluded.count").run('login-global',Math.floor(Date.now()/900000),300);
+  assert.equal((await f.send('/api/auth/login',{email:victim.email,password:'fixture-invalid-password'},undefined,{ip:'192.0.2.77'})).status,429);
+  assert.equal((await f.send('/api/auth/forgot',{email:victim.email},undefined,{ip:'192.0.2.77'})).status,200,'recovery remains available independently of login budget');
+  assert.ok(f.db.prepare("SELECT key FROM app_auth_limits WHERE key LIKE 'login-pair:%'").all().every(r=>/^login-pair:[a-f0-9]{64}$/.test(r.key)));
+ }finally{f.db.close()}
+});
+
+test('weak pepper and unavailable durable rate limiter reject sensitive request but not public directory',async()=>{
+ const f=await fixture();try{
+  const s=newLiveWorkspace('Synthetic public directory','fixture-admin');await applyLiveAction(s,'fixture-admin','onboarding.public',{open:true});await f.store.create(s);
+  const path='/api/network/public/'+s.id+'/donation',payload={submissionId:crypto.randomUUID(),allocations:[{category:'ration packs',amountPkr:500}],consent:true};
+  assert.equal((await f.send(path,payload,undefined,{override:{APP_AUTH_PEPPER:'weak'}})).status,503);
+  const failingDb={...f.env.DB,prepare(sql){if(sql.startsWith('INSERT INTO app_auth_limits'))throw new Error('fixture storage outage');return f.env.DB.prepare(sql)}};
+  assert.equal((await f.send(path,payload,undefined,{override:{DB:failingDb}})).status,503);
+  assert.equal((await f.store.get(s.id)).revision,0);
+  assert.equal((await f.send('/api/network/public',undefined,undefined,{override:{APP_AUTH_PEPPER:undefined}})).status,200);
+ }finally{f.db.close()}
+});
+
+test('signed-in assisted claim shares account quota; accountless activation cannot reserve without coordinator review',async()=>{
+ const f=await fixture();try{
+  const admin=await f.account('assisted-coordinator@example.test'),citizen=await f.account('assisted-citizen@example.test');
+  await enrollTestMfa(f.send,admin.cookie,password);const {s,hub}=await f.pilot(admin,[citizen]);await f.store.create(s);
+  const first=(await responseJson(await f.act(s.id,citizen,'request.create',{category:'ration packs',quantity:50,hubId:hub}),200)).result.id;
+  const intake=(await responseJson(await f.act(s.id,admin,'pilot.intake.create',{hubId:hub,category:'ration packs',quantity:5,submissionReference:'fixture-claim-quota'}),200)).result;
+  assert.equal((await f.act(s.id,citizen,'pilot.intake.claim',{claimReference:intake.claimReference})).status,409);
+  const pending=(await f.store.get(s.id)).state;assert.equal(pending.pilot.intakes.find(t=>t.id===intake.id).status,'pending-recipient');assert.equal(pending.requests.length,1);
+  await responseJson(await f.act(s.id,citizen,'request.cancel',{requestId:first}),200);
+  const claimed=(await responseJson(await f.act(s.id,citizen,'pilot.intake.claim',{claimReference:intake.claimReference}),200)).result;
+  assert.equal((await f.act(s.id,citizen,'request.match',{requestId:claimed.id})).status,403);
+  const guest=(await responseJson(await f.act(s.id,admin,'pilot.intake.create',{hubId:hub,category:'ration packs',quantity:51,submissionReference:'fixture-guest-quota'}),200)).result;
+  const activated=await responseJson(await f.send('/api/network/public/'+s.id+'/assisted',{action:'activate',claimReference:guest.claimReference}),200);
+  assert.equal(activated.approvalStatus,'pending');assert.equal(activated.allocated,0);
+  const row=await f.store.get(s.id),guestId=row.state.pilot.intakes.find(t=>t.id===guest.id).requestId;
+  assert.equal((await f.act(s.id,admin,'request.match',{requestId:guestId})).status,409);
+  assert.equal((await f.store.get(s.id)).state.allocations.length,0);
  }finally{f.db.close()}
 });
