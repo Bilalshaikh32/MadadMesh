@@ -1,7 +1,6 @@
 import {MailTransportError,mailOutcomeOf} from './mail-service.js';
 import {D1MfaStore,mfaStart,mfaConfirm,mfaVerify} from './app-mfa.js';
-// Site-native email/password accounts. The hosting platform's trusted identity
-// remains separate for existing coordinator accounts. Never infer a role here.
+// Site-native email/password accounts. Only authenticated sessions establish identity.
 const AUTH_COOKIE='__Host-mm_session';
 const AUTH_TTL=7*86400;
 const AUTH_ROUNDS=100000; // Worker WebCrypto PBKDF2 limit; server-side pepper adds protection.
@@ -37,7 +36,8 @@ export class D1AppAuthStore{
  async addSession(hash,id,expires,expectedPasswordHash){const r=await this.db.prepare('INSERT INTO app_sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM app_accounts WHERE id=? AND password_hash=?').bind(hash,expires,id,expectedPasswordHash).run();return r.meta?.changes===1}
  async endSession(hash){await this.db.prepare('DELETE FROM app_sessions WHERE token_hash=?').bind(hash).run()}
  async cleanup(now){await this.db.prepare('DELETE FROM app_sessions WHERE expires_at<=?').bind(now).run();await this.db.prepare('DELETE FROM app_auth_limits WHERE bucket<?').bind(Math.floor(now/900)-2).run();await this.db.prepare('DELETE FROM app_auth_tokens WHERE expires_at<=?').bind(now).run()}
- async hit(key,bucket){const r=await this.db.prepare('INSERT INTO app_auth_limits(key,bucket,count) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();return r?.count??99999}
+ async hit(key,bucket){const r=await this.db.prepare('INSERT INTO app_auth_limits(key,bucket,count) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();if(!Number.isSafeInteger(r?.count)||r.count<1)throw new Error('Rate limit unavailable');return r.count}
+ async refundHit(key,bucket){await this.db.prepare('UPDATE app_auth_limits SET count=MAX(0,count-1) WHERE key=? AND bucket=?').bind(key,bucket).run()}
  async addToken(hash,id,purpose,now,expires){await this.db.prepare('DELETE FROM app_auth_tokens WHERE account_id=? AND expires_at<=?').bind(id,now).run();await this.db.prepare('INSERT INTO app_auth_tokens(token_hash,account_id,purpose,created_at,expires_at) VALUES(?,?,?,?,?)').bind(hash,id,purpose,now,expires).run()}
  async removeToken(hash){await this.db.prepare('DELETE FROM app_auth_tokens WHERE token_hash=?').bind(hash).run()}
  async consumeVerification(hash,accountId,now){
@@ -156,7 +156,7 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
   if(!authPasswordValid(password))return authJSON({error:'Enter a valid email and a password of 12–128 characters.'},400);
   if(registration&&input.consent!==true)return authJSON({error:'Confirm the account and privacy notice.'},400);
   if(registration&&requireVerified&&!mailConfigured)return authJSON({error:'Email delivery is not configured. Registration is temporarily unavailable.'},503);
-  if(await store.hit('email:'+emailKey,bucket)>8)return authJSON({error:'Too many attempts. Wait 15 minutes.'},429);
+  if(registration&&await store.hit('registration:'+emailKey,bucket)>8)return authJSON({error:'Too many attempts. Wait 15 minutes.'},429);
   let account=await store.account(email),verificationDelivery;
   if(registration){
    const salt=authRandom(24),password_hash=await authPasswordHash(password,salt,pepper);
@@ -179,8 +179,16 @@ export async function handleAppAuth(request,{store,pepper,requireVerified=false,
     catch{if(requireVerified)return authJSON({error:'Account created, but verification email could not be sent. Sign in and request another email.'},503)}
    }
   }else{
+   // Reserve a slot atomically before hashing to bound concurrent guesses.
+   // Successful sign-ins refund their own slot; only failed/in-flight attempts
+   // consume this email+ingress-IP budget. No victim-wide email-only lockout.
+   // Separate IP and service-wide budgets bound distributed attempts without
+   // targeting a particular victim, including unknown accounts.
+   const pairKey='login-pair:'+await authHmac('login-pair|'+JSON.stringify([email,ip]),pepper);
+   if(await store.hit('login-ip:'+ipKey,bucket)>40||await store.hit(pairKey,bucket)>8||await store.hit('login-global',bucket)>300)return authJSON({error:'Too many attempts. Wait 15 minutes.'},429);
    const candidate=await authPasswordHash(password,account?.salt||'000000000000000000000000000000000000000000000000',pepper);
    if(!account||!authEqual(account.password_hash,candidate))return authJSON({error:'Email or password is incorrect.'},401);
+   await store.refundHit(pairKey,bucket);
   }
   const old=authCookieToken(request);if(old)await store.endSession(await authHash(old));
   const token=authRandom(32);

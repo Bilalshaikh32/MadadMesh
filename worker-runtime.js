@@ -28,7 +28,7 @@ export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}=
  const requireVerified=env.APP_AUTH_REQUIRE_VERIFIED==='1',mfaEnabled=requireVerified,mailer=createTransactionalMailer(env,fetcher),publicOrigin=mailPublicOrigin(env);
  if(path.startsWith('/api/auth/'))return handleAppAuth(request,{store:authStore,pepper:env.APP_AUTH_PEPPER,requireVerified,mailer,publicOrigin,waitUntil:ctx?.waitUntil?.bind(ctx),mfaEnabled});
  const appIdentity=path.startsWith('/api/')?await appAuthIdentity(request,authStore,{mfaEnabled}):null;
- const rateLimitPublic=authStore&&typeof env.APP_AUTH_PEPPER==='string'?async(kind,id)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);const ip=request.headers.get('CF-Connecting-IP')||'unknown';const digest=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(kind+'|'+id+'|'+ip))),b=>b.toString(16).padStart(2,'0')).join('');const bucket=Math.floor(Date.now()/900000);return await authStore.hit('public:'+digest,bucket)<=(kind==='donation'?10:30);}:null;
+ const rateLimitPublic=authStore&&typeof env.APP_AUTH_PEPPER==='string'&&env.APP_AUTH_PEPPER.length>=32?async(kind,id)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);const ip=request.headers.get('CF-Connecting-IP')||'unknown';const digest=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(kind+'|'+id+'|'+ip))),b=>b.toString(16).padStart(2,'0')).join('');const bucket=Math.floor(Date.now()/900000);return await authStore.hit('public:'+digest,bucket)<=(kind==='donation'?10:30);}:null;
  const rateLimitAdmin=authStore&&typeof env.APP_AUTH_PEPPER==='string'&&env.APP_AUTH_PEPPER.length>=32?async uid=>{
   const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.APP_AUTH_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const opaque=async value=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -36,7 +36,7 @@ export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}=
   const userKey=await opaque('coordinator-account|'+uid),ipKey=await opaque('coordinator-ip|'+ip);
   return (await authStore.hit('coordinator:'+userKey,bucket))<=10&&(await authStore.hit('coordinator:'+ipKey,bucket))<=30;
  }:null;
- const identity=requireVerified?(appIdentity?.emailVerified&&(!appIdentity.mfa?.enrolled||appIdentity.mfa.verified)?appIdentity.id:null):(appIdentity?.id||request.headers.get('oai-authenticated-user-id'));const authenticated=!!identity;
+ const identity=requireVerified?(appIdentity?.emailVerified&&(!appIdentity.mfa?.enrolled||appIdentity.mfa.verified)?appIdentity.id:null):(appIdentity?.id||null);const authenticated=!!identity;
  // The paid adapter is available only to a currently approved request-writing
  // workspace member with durable rate-limiting. Fail closed to local rules.
  const intakeMember=async(workspaceId)=>{
@@ -63,7 +63,7 @@ export function createWorker(assets,{fetcher=globalThis.fetch,releaseInfo=null}=
    return await authStore.hit('intake:'+await digest('global','budget'),bucket)<=120;
   }catch{return false}
  };
- if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,requireCoordinatorMfa:mfaEnabled,coordinatorMfa:appIdentity?.mfa?.verified===true,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,rateLimitAdmin,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
+ if(path==='/api/network'||path.startsWith('/api/network/'))return handleNetwork(request,{store:env.DB?new D1LiveStore(env.DB):null,identity,pepper:env.NETWORK_CODE_PEPPER,smokeToken:env.GEMINI_SMOKE_TOKEN,adminSetupToken:env.NETWORK_ADMIN_SETUP,requireAdminSetup:true,requireAdminClaim:requireVerified,requireCoordinatorMfa:mfaEnabled,coordinatorMfa:appIdentity?.mfa?.verified===true,maintenanceToken:env.NETWORK_MAINTENANCE_TOKEN,rateLimitPublic,rateLimitAdmin,requireDurableLimits:true,notificationOptions:mailer&&publicOrigin&&env.DB?{mailer,publicOrigin,lookup:async uid=>{if(!uid.startsWith('email:'))return null;const account=await env.DB.prepare('SELECT email,verified_at FROM app_accounts WHERE id=?').bind(uid.slice(6)).first();return account?{email:account.email,emailVerified:!!account.verified_at}:null}}:null});
  if(path==='/api/intake/status')return request.method==='GET'?sendJSON(intakeStatus(env,await intakeMember(url.searchParams.get('workspaceId')||undefined))):methodNotAllowed('GET');
  if(path==='/api/intake/smoke'){
   if(request.method!=='POST')return methodNotAllowed('POST');

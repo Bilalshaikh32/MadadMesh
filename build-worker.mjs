@@ -12,7 +12,7 @@ try{hasReact=(await lstat(resolve(reactOut,'index.html'))).isFile()}catch(e){if(
 // The hosted release contains only real workspace UI; simulation stays in local Node development.
 if(!hasReact)throw new Error('Production React build missing: run npm --prefix ui run build before packaging. Legacy UI is local-only.');
 await walk(reactOut,reactOut,Object.keys(mime));
-const modules=['engine.js','intake.js','gemini-handler.js','intake-service.js','network-engine.js','onboarding.js','approval-outbox.js','donations.js','tracking.js','mission-safety.js','partial-delivery.js','pilot-safeguards.js','network-pagination.js','network-store-d1.js','network-api.js','app-mfa.js','app-auth.js','mail-service.js','worker-runtime.js'];const code=[];
+const modules=['engine.js','intake.js','gemini-handler.js','intake-service.js','request-policy.js','network-engine.js','onboarding.js','approval-outbox.js','donations.js','tracking.js','mission-safety.js','partial-delivery.js','pilot-safeguards.js','network-pagination.js','network-store-d1.js','network-api.js','app-mfa.js','app-auth.js','mail-service.js','worker-runtime.js'];const code=[];
 for(const name of modules){let src=await readFile(resolve(root,name),'utf8');src=src.replace(/^import[^\n]*;\s*$/gm,'').replace(/\bexport\s+(?=(?:async\s+)?function|const|let|class)/g,'');code.push('// '+name+'\n'+src);}
 const {version}=JSON.parse(await readFile(resolve(root,'package.json'),'utf8'));
 const uiVersion=JSON.parse(await readFile(resolve(root,'ui/package.json'),'utf8')).version;

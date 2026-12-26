@@ -52,8 +52,9 @@ Never send a provider ID, role claim, delivery fee or receipt code as if it were
 | member.invite | admin | role (citizen/provider/rider/sponsor/observer), entityId (required for provider/rider) |
 | member.revoke | admin | memberId |
 | stock.set | owner admin / assigned provider | providerId, category, quantity (actual on-hand integer) |
-| request.create | admin / citizen | category, quantity, zone, publicHub (public community handoff point), description (optional), neededBy (optional **future ISO timestamp with timezone**) |
-| request.match | requesting member / admin | requestId |
+| request.create | admin / citizen | category, quantity, zone, publicHub (public community handoff point), description (optional), neededBy (optional **future ISO timestamp with timezone**), exceptionReason (optional, admin-only) |
+| request.match | admin | requestId; optional documented exceptionReason (8–200 characters). First successful coordinator action records explicit approval and reserves stock atomically; subsequent matching is coordinator-only. |
+| request.policy.configure | admin | activeRequests (1–20), outstandingUnitsPerCategory (1–1000). Default 3 and 50. |
 | request.cancel | requesting member / admin | requestId (only before dispatch) |
 | allocation.decide | assigned provider / coordinating admin | allocationId, accept (boolean). Decline releases reserved stock and attempts fallback. |
 | mission.dispatch | admin | requestId, riderId, deliveryFeePkr (optional agreed quote, not earnings) |

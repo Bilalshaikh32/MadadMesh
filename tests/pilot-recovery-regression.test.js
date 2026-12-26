@@ -24,7 +24,7 @@ async function setup(){
   await act(uid,'stock.set',{providerId:id,category,quantity:10,quality:q});providers.push(id);quality.push(q);
  }
  const rider=(await act('admin','rider.create',{name:'Assigned rider',zone:'Lyari'})).id;s.members.push({id:'rider',userId:'rider',role:'rider',entityId:rider});
- const request=async()=>{const id=(await act('citizen','request.create',{hubId:hubs[0],category,quantity:5})).id;await act('citizen','request.match',{requestId:id});const a=s.allocations.find(a=>a.requestId===id&&a.status==='reserved');await act('p-user','allocation.decide',{allocationId:a.id,accept:true});return {id,a};};
+ const request=async()=>{const id=(await act('citizen','request.create',{hubId:hubs[0],category,quantity:5})).id;await act('admin','request.match',{requestId:id});const a=s.allocations.find(a=>a.requestId===id&&a.status==='reserved');await act('p-user','allocation.decide',{allocationId:a.id,accept:true});return {id,a};};
  return {s,act,hubs,providers,quality,rider,request};
 }
 
@@ -38,7 +38,7 @@ test('truthful shortage below accepted commitment is stored; explicit no-handoff
  await assert.rejects(act('p-user','allocation.release',{allocationId:a.id,reason:'stock-shortage'}),status(400));
  const released=await act('p-user','allocation.release',{allocationId:a.id,reason:'stock-shortage',confirmedNoPhysicalHandoff:true});
  assert.equal(released.requestId,id);assert.equal(a.status,'cancelled');
- const matched=await act('citizen','request.match',{requestId:id});assert.equal(matched.remaining,0);
+ const matched=await act('admin','request.match',{requestId:id});assert.equal(matched.remaining,0);
  assert.equal(s.allocations.find(a=>a.id===matched.allocationIds[0]).providerId,providers[1]);
  assert.equal(s.requests[0].id,id);assert.equal(s.requests[0].quantity,5);assert.equal(s.requests[0].status,'open');
  assert.ok(s.events.some(e=>e.action==='allocation.released'&&e.reference===a.id));

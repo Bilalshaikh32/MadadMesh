@@ -113,6 +113,7 @@ const toastMessages: Record<string, string> = {
   'member.revoke': 'Member access removed',
   'stock.set': 'Inventory saved',
   'request.create': 'Aid request created',
+  'request.policy.configure': 'Request limits saved',
   'request.match': 'Stock matching completed',
   'request.cancel': 'Request cancelled',
   'allocation.decide': 'Reservation decision saved',

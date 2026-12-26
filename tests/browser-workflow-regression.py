@@ -132,7 +132,9 @@ async def main():
             await act(admin,"pilot.hub.review",{"hubId":hub,"decision":"approved","publicAccessConfirmed":True,"reviewReference":"fixture-permission"})
             if API_ONLY:
                 request=(await act(citizen,"request.create",{"category":"ration packs","quantity":8,"hubId":hub,"zone":"Lyari"}))["result"]["id"]
-                await act(citizen,"request.match",{"requestId":request})
+                await act(citizen,"request.match",{"requestId":request},403)
+                assert not (await snapshot(admin))["workspace"]["allocations"]
+                await act(admin,"request.match",{"requestId":request})
             else:
                 cp=await citizen.new_page()
                 await cp.goto(BASE+"/portal")
@@ -143,8 +145,14 @@ async def main():
                 await cp.get_by_role("button",name="Create aid request").click()
                 await expect(cp.get_by_text("Aid request created",exact=True)).to_be_visible()
                 request=(await snapshot(citizen))["workspace"]["requests"][0]["id"]
-                await cp.get_by_role("button",name="Match available supply").click()
-                await expect(cp.get_by_text("Stock matching completed",exact=True)).to_be_visible()
+                await expect(cp.get_by_text("Pending coordinator approval",exact=True).first).to_be_visible()
+                await expect(cp.get_by_role("button",name="Match available supply")).to_have_count(0)
+                assert not (await snapshot(admin))["workspace"]["allocations"]
+                ap=await admin.new_page()
+                await ap.goto(BASE+"/admin")
+                await ap.get_by_role("button",name=re.compile(r"^Aid requests(?: \d+)?$")).click()
+                await ap.get_by_role("button",name="Approve and match supply").click()
+                await expect(ap.get_by_text("Stock matching completed",exact=True)).to_be_visible()
             initial=(await snapshot(admin))["workspace"]["allocations"][0]
             assert initial["providerId"]==first
             if not API_ONLY:
