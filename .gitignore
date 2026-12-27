@@ -19,3 +19,7 @@ __pycache__/
 
 # Local D1/workerd emulator artifacts
 .wrangler/
+
+# Private local-only runtime data and staged builds
+.local-run/
+.worker-stage-*/

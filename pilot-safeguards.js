@@ -2,7 +2,7 @@ import {normalizedCapacity} from './storage/active-capacity.js';
 import {requestLimitViolation} from './request-policy.js';
 // Pilot-specific policy. Legacy workspaces do not acquire invented approvals.
 import {NetworkError,LIVE_CATEGORIES} from './network-engine.js';
-import {ZONES} from './engine.js';
+import {ZONES} from './geography.js';
 import {redactPrivateDetails} from './intake.js';
 
 const pilotFail=(status,message)=>{throw new NetworkError(status,message)};

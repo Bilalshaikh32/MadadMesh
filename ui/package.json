@@ -3,7 +3,7 @@
   "version": "0.9.2",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/build.mjs",
     "preview": "vite preview"
   },
   "type": "module",

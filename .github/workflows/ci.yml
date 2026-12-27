@@ -14,7 +14,10 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - run: npm ci
       - run: npm ci --prefix ui
       - run: npm test
       - run: npm --prefix ui run build
@@ -25,6 +28,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium
+      - name: Normal source launcher and Vite proxy regression
+        run: python tests/phase5-cleanup.red.py
+      - name: Actual normal-launch Chromium login and persistence
+        run: python tests/phase5-local-browser.py
       - name: Isolated browser workflow and donation retry regression
         run: bash tests/run-browser-regression.sh
       - name: Normalized D1 browser workflow

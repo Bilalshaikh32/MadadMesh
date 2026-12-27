@@ -1,3 +1,4 @@
+import {APP_VERSION} from '../version';
 import {t,useLocale,tm} from "../i18n/index";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -876,7 +877,7 @@ export default function PublicSite() {
           </div>
 
           <div className="pub-footer-bottom">
-            <span>{t("MadadMesh v0.9.1 · Privacy-preserving aid coordination")}</span>
+            <span>{tm("MadadMesh v{0} · Privacy-preserving aid coordination",[APP_VERSION])}</span>
             <span>{t("No automated payments, fabricated partners, or invented impact.")}</span>
           </div>
         </div>

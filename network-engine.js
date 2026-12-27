@@ -1,7 +1,7 @@
 import {normalizedCapacity} from './storage/active-capacity.js';
 // Live network domain: empty start, no sample organizations, no simulated payments.
 import {requestPolicyFor,requestIsApproved,requestLimitViolation} from './request-policy.js';
-import {ZONES,distance} from './engine.js';
+import {ZONES,distance} from './geography.js';
 import {redactPrivateDetails} from './intake.js';
 import {onboardingAdmin,onboardingReview} from './onboarding.js';
 import {donationAdmin,donationReview,donationPrune} from './donations.js';
