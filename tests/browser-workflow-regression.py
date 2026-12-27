@@ -138,6 +138,54 @@ async def main():
             await join(citizen,"citizen")
             hub=(await act(admin,"pilot.hub.create",{"name":"Fixture community centre","zone":"Lyari","placeType":"community-centre"}))["result"]["id"]
             await act(admin,"pilot.hub.review",{"hubId":hub,"decision":"approved","publicAccessConfirmed":True,"reviewReference":"fixture-permission"})
+            if os.environ.get("MADADMESH_RESTRICTED_AI_FIXTURE")=="1":
+                synthetic="Lyari ration packs quantity 20 at 04:30"
+                if API_ONLY:
+                    local=await api(admin,"/api/intake",{"text":synthetic,"workspaceId":wid})
+                    assert local["source"]=="local" and local["quantity"] is None
+                    assert local["geminiPreview"]=="lyari ration packs quantity 20 at 04:30"
+                    assert not await api(admin,"/__fixture/ai-calls")
+                    payload={"text":synthetic,"workspaceId":wid,"mode":"gemini","approvedPreview":local["geminiPreview"],"previewToken":local["previewToken"],"externalConfirmed":True,"adultProfessionalConfirmed":True}
+                    result=await api(admin,"/api/intake",payload)
+                    assert result["source"]=="gemini" and result["quantity"]==20 and result["humanReviewRequired"]
+                    citizen_result=await api(citizen,"/api/intake",payload)
+                    assert citizen_result["source"]=="local" and citizen_result["quantity"] is None
+                else:
+                    ai=await admin.new_page()
+                    await ai.goto(BASE+"/admin")
+                    await ai.get_by_role("button",name=re.compile(r"^Aid requests(?: \d+)?$")).click()
+                    await ai.get_by_label("Describe aid request").fill(synthetic)
+                    await ai.get_by_role("button",name="Extract details").click()
+                    await expect(ai.get_by_test_id("gemini-preview")).to_have_text("lyari ration packs quantity 20 at 04:30")
+                    send_ai=ai.get_by_role("button",name="Send reviewed preview to Gemini")
+                    await expect(send_ai).to_be_disabled()
+                    assert not await api(admin,"/__fixture/ai-calls")
+                    await ai.get_by_label(re.compile("I am an adult, authorized professional coordinator")).check()
+                    await expect(send_ai).to_be_disabled()
+                    await ai.get_by_label(re.compile("I reviewed the exact preview")).check()
+                    await send_ai.click()
+                    await expect(ai.get_by_text(re.compile("Restricted Gemini suggestion"))).to_be_visible()
+                    fill=ai.get_by_role("button",name="Fill blank fields from suggestions")
+                    await expect(fill).to_be_disabled()
+                    await ai.get_by_label(re.compile("I personally checked these suggestions")).check()
+                    await fill.click()
+                    await expect(ai.locator("input[name=quantity]")).to_have_value("20")
+                    await ai.get_by_label("Describe aid request").fill("Lyari mein bees ration packs chahiye")
+                    await expect(ai.get_by_test_id("gemini-preview")).to_have_count(0)
+                    await ai.get_by_role("button",name="Extract details").click()
+                    await expect(ai.get_by_text(re.compile("Source: Local rules"))).to_be_visible()
+                    await ai.close()
+                    citizen_ai=await citizen.new_page()
+                    await citizen_ai.goto(BASE+"/portal")
+                    await citizen_ai.get_by_role("button",name=re.compile(r"^Aid requests(?: \d+)?$")).click()
+                    await citizen_ai.get_by_label("Describe aid request").fill(synthetic)
+                    await citizen_ai.get_by_role("button",name="Extract details").click()
+                    await expect(citizen_ai.get_by_text(re.compile("Source: Local rules"))).to_be_visible()
+                    await expect(citizen_ai.get_by_test_id("gemini-preview")).to_have_count(0)
+                    await citizen_ai.close()
+                assert await api(admin,"/__fixture/ai-calls")==["lyari ration packs quantity 20 at 04:30"]
+                assert not (await snapshot(admin))["workspace"]["requests"],"AI must not create/approve a request"
+                print("PASS: local default, explicit reviewed preview, adult coordinator consent, human field review, citizen restriction and no automatic submission.")
             if API_ONLY:
                 request=(await act(citizen,"request.create",{"category":"ration packs","quantity":8,"hubId":hub,"zone":"Lyari"}))["result"]["id"]
                 await act(citizen,"request.match",{"requestId":request},403)

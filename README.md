@@ -14,7 +14,7 @@ CodeStorm Karachi 2026 · Khidmat Track. MadadMesh coordinates essential aid acr
 - Deterministic multi-provider matching, reservation accounting and automatic fallback on provider decline. 24-hour stock confirmation and D1 compare-and-swap protecting concurrent transactions.
 - Coordinator-controlled participant applications, hashed one-time invitations, email/password sessions, guest contribution intentions and unpaid sponsor commitments.
 - Rider mission progress, recipient OTP, role-scoped device GPS and aggregate Need Radar. GPS is device-reported, not physical proof.
-- Gemini or labeled local rule extraction of reviewed Urdu/Roman Urdu/English input; AI does not decide aid eligibility or allocation.
+- Local-first Urdu/Roman Urdu/English intake, including reviewed number words; optional restricted Gemini only for eligible adult professional coordinators with verified MFA, explicit minimized-preview consent and operator privacy gates. AI never decides aid eligibility or allocation.
 
 ## v0.9.0 release (25 December 2026)
 Implemented, tested locally and deployed publicly. 78/78 automated tests and React/Worker builds passed. A dedicated restricted transactional email credential was securely configured; the real provider test was recorded as Delivered. New administrator registration and actual application approval delivery still require owner workflow verification.
@@ -65,7 +65,7 @@ The hosted build uses existing Sites/Cloudflare D1 binding DB. Apply ordered mig
 - BREVO_API_KEY / BREVO_FROM_EMAIL / optional BREVO_FROM_NAME: verified transactional sender; use a verified sender and validate delivery.
 - APP_AUTH_REQUIRE_VERIFIED=1: enabled on the hosted release; use verified account setup and do not lock out existing operators during future migrations. Never infer legacy identity from email equality.
 - NETWORK_MAINTENANCE_TOKEN: private maintenance authorization; schedule bounded purge, verify backups/retention.
-- Optional GEMINI_API_KEY / GEMINI_MODEL: server extraction; omit for local fallback. Do not use sensitive beneficiary details.
+- Local extraction is default. Optional server-only restricted Gemini requires separately verified paid-project and permitted adult professional-use/terms attestations, exact allowlisted coordinator IDs, current verified MFA, and preview consent. Keep gates off until reviewed; do not send sensitive beneficiary details. See .env.example.
 
 ## Real-world limitations
 **Status:** publicly deployed software prototype toward a controlled field pilot, not production-certified. Actual adoption needs reviewed partner network and physical inventory, approved hub agreements, data minimization/retention review, end-to-end real approval-mail workflow checks, field GPS and accessibility checks, exception/recovery drills, and security review. The batch model deliberately permits one active lot per item/provider; multi-lot allocation and food-quality certification remain future work. Distance is neighborhood approximation, not road routing or traffic ETA. No background GPS. Receipt OTP proves participant confirmation, not external physical audit. No funds processed, and pledges/quotes are not earnings. Payment/payout integration only after registered organization and compliance preparation.
