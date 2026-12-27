@@ -1,3 +1,4 @@
+import {APP_VERSION} from './version';
 import { SecretDialog } from "./components/dialogs";
 import {t,useLocale,tm} from "./i18n/index";
 import HistoryPanel from './HistoryPanel';
@@ -595,13 +596,6 @@ export default function WorkspaceApp({ admin }: { admin: boolean }) {
             </div>
           )}
 
-          {!collapsed && status?.mode === 'local-development' && (
-            <a className="mm-sidebar-link" href="/sandbox">
-              <span>{t("Developer sandbox")}</span>
-              <ExternalLink size={13} aria-hidden="true" />
-            </a>
-          )}
-
           {accountSession ? (
             <Button
               size="sm"
@@ -869,7 +863,7 @@ export default function WorkspaceApp({ admin }: { admin: boolean }) {
         </main>
 
         <footer className="mm-footer">
-          <span>{t("MadadMesh v0.9.1 · Dignified, privacy-preserving aid coordination")}</span>
+          <span>{tm("MadadMesh v{0} · Dignified, privacy-preserving aid coordination",[APP_VERSION])}</span>
           <span>{t("Early pilot · No automated payments")}</span>
         </footer>
       </div>

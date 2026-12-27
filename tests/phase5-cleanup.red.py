@@ -25,11 +25,11 @@ def request(url, payload=None):
 @contextlib.contextmanager
 def launch(args, cwd, p, state):
     env = {k: os.environ[k] for k in ("PATH","HOME","TMPDIR","SYSTEMROOT","SystemRoot") if k in os.environ}
-    env.update(PORT=str(p), MADADMESH_LOCAL_PORT=str(p), MADADMESH_LOCAL_DATA=str(state), NODE_ENV="development")
+    env.update(PORT=str(p), MADADMESH_LOCAL_PORT=str(p), MADADMESH_LOCAL_DATA=str(state), NODE_ENV="development", MADADMESH_VITE_BACKEND_PORT="5173")
     child = subprocess.Popen(args,cwd=cwd,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
     try:
         base = f"http://localhost:{p}"
-        for _ in range(100):
+        for _ in range(600):
             if child.poll() is not None: raise RuntimeError(f"launcher exited: {child.returncode}")
             try: request(base+"/"); break
             except (OSError,urllib.error.URLError): time.sleep(.1)
@@ -84,6 +84,17 @@ with tempfile.TemporaryDirectory(prefix="madadmesh-phase5-red-") as td:
             try: ready=json.loads(body).get("ready") is True
             except ValueError: ready=False
             check("Vite proxy reaches ready account service",st==200 and ready,f"HTTP {st}; ready={ready}")
+            st,_=request(base+"/api/auth/register",{"email":"vite@example.test","password":"Synthetic-Local-Only-123","consent":True})
+            check("Vite same-origin real registration",st==202,f"HTTP {st}")
+            for origin in ("https://foreign.example",None):
+                headers={"Content-Type":"application/json"}
+                if origin: headers["Origin"]=origin
+                req=urllib.request.Request(base+"/api/auth/register",data=b'{}',headers=headers)
+                try:
+                    with urllib.request.urlopen(req,timeout=3) as response: status=response.status
+                except urllib.error.HTTPError as error: status=error.code
+                check("Vite rejects "+str(origin)+" Origin",status==403,f"HTTP {status}")
+
     # Refactor only a disposable fixture to legal multiline import syntax.
     code=(source/"worker-runtime.js").read_text()
     before="import {MAX_INTAKE_BYTES,MAX_RESTRICTED_INTAKE_BYTES,intakeStatus,validateIntakeRequest,resolveIntake} from './intake-service.js';"

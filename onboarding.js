@@ -2,7 +2,7 @@ import {normalizedCapacity} from './storage/active-capacity.js';
 // Role-specific account applications. Registration is opt-in per workspace.
 // Only the authenticated identity supplied by the server can apply.
 import {NetworkError} from './network-engine.js';
-import {ZONES} from './engine.js';
+import {ZONES} from './geography.js';
 import {redactPrivateDetails} from './intake.js';
 import {queueApplicationDecision} from './approval-outbox.js';
 

@@ -43,17 +43,20 @@ Implemented, tested locally and deployed publicly. 78/78 automated tests and Rea
 - network-api.js, network-store-d1.js, network-store-node.js: authenticated API, workspace JSON CAS, persistence.
 - app-auth.js, mail-service.js, approval-outbox.js, onboarding.js, donations.js: account lifecycle, notification transport/outbox, enrollment and unpaid intentions.
 - ui/src/: role-specific operations, public experience, authentication, safeguards, pending page, coordination center and tracking.
-- worker-runtime.js, build-worker.mjs, drizzle/: Worker build and ordered additive migrations. engine.js/app.js/server.js preserve local developer sandbox; hosted /sandbox redirects to guest site. No production role switching or prefabricated impact.
+- worker-runtime.js, build-worker.mjs, drizzle/: real esbuild Worker module graph, React assets and ordered additive migrations. geography.js is shared domain geography. Historical simulation engine and Node handler are regression-only. server.js/run-local.mjs launch the packaged Worker with private local SQLite and captured email. Hosted /sandbox redirects to guest site. No production role switching or prefabricated impact.
 
 ## Run and verify
-Use Node 22 (Vite 7 requires compatible Node).
-- npm ci --prefix ui
-- npm test
-- npm --prefix ui run build
-- npm run build:worker
-- node --check dist/server/index.js
+Use Node.js **22.13+** (a supported current LTS is recommended).
+```sh
+npm ci
+npm ci --prefix ui
+npm run dev
+```
+Open **http://localhost:6287**. This builds React and the actual Worker, then launches an isolated local database. For a prepared build, `npm start` or `node run-local.mjs` starts without rebuilding; the prepared ZIP contains all required compiled files. See [local setup](START-HERE.md) and [UI development](ui/README.md).
 
-Local Node sandbox: npm start then localhost:5173. For local legacy Live Workspace, follow [UI instructions](ui/README.md). Hosted Worker is the real email/D1 runtime; local identity simulation is not authentication.
+Local signup uses real Worker account and verification rules but captures email at `http://localhost:6287/__local/inbox`. No external service, production records, keys or fabricated data. The coordinator setup code is printed only in the local terminal. Use synthetic accounts only. Keep `.local-run/` private and preserve the matching configuration with the database; do not copy into production. Optional Vite HMR proxies only API requests to the local Worker.
+
+Verification: `npm test`, `npm run build`, `node --check dist/server/index.js`, `python tests/phase5-cleanup.red.py` (requires Git checkout), and `python tests/phase5-local-browser.py` (requires Playwright Chromium). Existing isolated browser/D1 tests remain in CI.
 
 The hosted build uses existing Sites/Cloudflare D1 binding DB. Apply ordered migrations; never edit applied migrations. Publish only after tests and explicit owner authorization. Existing records are preserved; no automatic legacy identity linking.
 

@@ -61,6 +61,15 @@ async def main():
             await wf.api(citizen,root+"/join",{"inviteCode":invitation})
             # QR issuance via actual authorized coordinator UI.
             ap=await admin.new_page();await ap.goto(BASE+"/admin")
+            version=(await wf.api(admin,"/api/release"))["version"]
+            await expect(ap.locator(".mm-footer")).to_contain_text("v"+version)
+            await ap.get_by_role("button",name="اردو").click()
+            await expect(ap.locator("html")).to_have_attribute("dir","rtl")
+            assert version in await ap.locator(".mm-footer").inner_text()
+            await ap.get_by_role("button",name="English").click()
+            await expect(ap.locator(".mm-footer")).to_contain_text("v"+version)
+            print("PASS: private workspace footer in English and Urdu matches Worker release.",flush=True)
+
             await ap.get_by_role("button",name=re.compile(r"^Pilot controls(?: \d+)?$")).click()
             desk=ap.locator("section").filter(has=ap.get_by_role("heading",name="Assisted intake desk",exact=True))
             await desk.locator("select[name=hub]").select_option(hub)

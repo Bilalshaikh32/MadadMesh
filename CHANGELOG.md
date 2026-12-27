@@ -126,3 +126,11 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - CI adds isolated HTTPS browser workflow and donation retry regression; local compiled-Worker API workflow and regression tests verify actual synthetic database state. Browser execution requires available Chromium.
 - Visibility-aware 3D frame scheduling, immutable keyset directory pages, bounded client traversal, aggregate maintenance heartbeat, simulated concurrency and SQLite restore tests.
 - Coordinator-only controlled-pilot operational signals and blank real-world pilot checklist. No partner, actual field delivery or payment assertion. See docs/security-rollout.md and docs/controlled-field-pilot.md.
+
+### 0.9.2 audit hardening candidate (Phases 1–5; not published)
+
+- Phase 1: coordinator approval before stock reservation, configurable per-recipient caps, reservation expiry, email+IP login throttling, no spoofed platform header fallback, fail-closed limiter configuration.
+- Phase 2: additive normalized D1 schema, per-record concurrency, separate GPS, active quotas, archive/pagination, staged migration and rollback safeguards.
+- Phase 3: local default intake with Urdu/Roman Urdu number words; optional restricted, reviewed and explicitly opted-in minimized Gemini suggestion for eligible MFA coordinators. No raw beneficiary text or automatic allocation.
+- Phase 4: Urdu/RTL, private printed assisted QR, lost-response command reconciliation and route/mobile performance.
+- Phase 5: normal local launcher runs packaged React + real Worker against isolated local SQLite and captured email; six obsolete browser assets retired, shared geography separated without changing values; real esbuild module graph, locked root dependency, release fingerprint and migration packaging retained; UI footer derives from candidate version. Existing local data and historical tests preserved. No production changes.
