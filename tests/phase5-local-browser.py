@@ -28,6 +28,25 @@ def launch(state,port):
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1",0));return s.getsockname()[1]
+async def verified_browser_session(page,context):
+    # Use the browser's own secure-context cookie jar on localhost. The
+    # separate Playwright API client need not apply Chromium's localhost
+    # Secure-cookie exception, so comparing its session is not a browser test.
+    await page.wait_for_url(re.compile(r"/portal(?:[/?]|$)"),wait_until="domcontentloaded")
+    await page.wait_for_function("""async () => {
+        const response=await fetch('/api/auth/session',{cache:'no-store'});
+        const session=await response.json();
+        return response.ok && session.authenticated === true &&
+            session.account?.emailVerified === true;
+    }""")
+    session=await page.evaluate("async () => await (await fetch('/api/auth/session',{cache:'no-store'})).json()")
+    assert session["authenticated"] is True and session["account"]["emailVerified"] is True
+    assert session["account"]["id"]
+    cookies=await context.cookies()
+    cookie=next(c for c in cookies if c["name"]=="__Host-mm_session")
+    assert cookie["secure"] and cookie["httpOnly"] and cookie["path"]=="/" and cookie["sameSite"]=="Strict"
+    return session
+
 async def main():
     with tempfile.TemporaryDirectory(prefix="madadmesh-normal-launch-") as state:
         port=free_port()
@@ -69,9 +88,7 @@ async def main():
                     await page.locator("form input[type=email]").fill(EMAIL)
                     await page.locator("form input[type=password]").fill(PASSWORD)
                     await page.locator("form").get_by_role("button",name="Sign in",exact=True).click()
-                    await page.wait_for_function("async () => (await (await fetch('/api/auth/session')).json()).account?.emailVerified === true")
-                    session=await (await ctx.request.get(base+"/api/auth/session")).json()
-                    assert session["authenticated"] is True and session["account"]["emailVerified"] is True
+                    session=await verified_browser_session(page,ctx)
                     account_id=session["account"]["id"]
                     for forbidden in ("/app.js","/live-app.js","/engine.js","/intake-number-words.js","/.local-run/local-configuration.json"):
                         assert (await ctx.request.get(base+forbidden)).status==404
@@ -83,9 +100,12 @@ async def main():
                     print("PASS: ordinary npm start React direct/reload, EN/Urdu version, browser verified signup and sign-in, deny legacy/origin/host.",flush=True)
                 with launch(state,port) as base:
                     ctx=await browser.new_context()
-                    login=await ctx.request.post(base+"/api/auth/login",data={"email":EMAIL,"password":PASSWORD},headers={"Origin":base})
-                    assert login.status==200
-                    session=await (await ctx.request.get(base+"/api/auth/session")).json()
+                    page=await ctx.new_page()
+                    await page.goto(base+"/login?role=citizen")
+                    await page.locator("form input[type=email]").fill(EMAIL)
+                    await page.locator("form input[type=password]").fill(PASSWORD)
+                    await page.locator("form").get_by_role("button",name="Sign in",exact=True).click()
+                    session=await verified_browser_session(page,ctx)
                     assert session["account"]["id"]==account_id and session["account"]["emailVerified"] is True
                     await ctx.close()
                     print("PASS: local SQLite account and original ID survive restart, no seed accounts.",flush=True)
