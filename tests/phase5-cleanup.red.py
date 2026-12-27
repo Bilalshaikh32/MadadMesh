@@ -26,11 +26,15 @@ def request(url, payload=None):
 def launch(args, cwd, p, state):
     env = {k: os.environ[k] for k in ("PATH","HOME","TMPDIR","SYSTEMROOT","SystemRoot") if k in os.environ}
     env.update(PORT=str(p), MADADMESH_LOCAL_PORT=str(p), MADADMESH_LOCAL_DATA=str(state), NODE_ENV="development", MADADMESH_VITE_BACKEND_PORT="5173")
-    child = subprocess.Popen(args,cwd=cwd,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+    log = tempfile.TemporaryFile(mode="w+t")
+    child = subprocess.Popen(args,cwd=cwd,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
     try:
         base = f"http://localhost:{p}"
         for _ in range(600):
-            if child.poll() is not None: raise RuntimeError(f"launcher exited: {child.returncode}")
+            if child.poll() is not None:
+                log.seek(0)
+                diagnostic="\n".join(line for line in log.read().splitlines() if "setup code:" not in line)
+                raise RuntimeError(f"launcher exited: {child.returncode}\n{diagnostic[-4000:]}")
             try: request(base+"/"); break
             except (OSError,urllib.error.URLError): time.sleep(.1)
         else: raise RuntimeError("launcher not ready")
@@ -38,6 +42,7 @@ def launch(args, cwd, p, state):
     finally:
         if child.poll() is None: os.killpg(child.pid,signal.SIGTERM)
         child.wait(timeout=10)
+        log.close()
 def copy_source(target):
     target.mkdir()
     archive = subprocess.Popen(["git","archive","HEAD"],cwd=root,stdout=subprocess.PIPE)
