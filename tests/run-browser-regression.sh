@@ -17,5 +17,9 @@ for i in $(seq 1 50); do
  sleep .2
 done
 curl -kfSs "$MADADMESH_UI_ORIGIN/api/release" >/dev/null
+if [ "${MADADMESH_PHASE4_ONLY:-0}" = 1 ]; then
+ python tests/phase4-usability-regression.py || { cat "$tmp/server.log"; exit 1; }
+ exit 0
+fi
 python tests/browser-workflow-regression.py || { cat "$tmp/server.log"; exit 1; }
 if [ "${MADADMESH_API_ONLY:-0}" != 1 ]; then python tests/donation-public-ui-regression.py; fi

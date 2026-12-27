@@ -1,3 +1,4 @@
+import {t,useLocale,tm} from "./i18n/index";
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -29,6 +30,7 @@ export default function CoordinationCenter({
   w: Workspace;
   onNavigate: (view: Destination) => void;
 }) {
+  useLocale();
   const [filter, setFilter] = useState('active');
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
@@ -91,36 +93,34 @@ export default function CoordinationCenter({
 
   return (
     <Card
-      kicker="Coordination center"
-      title="Live request lifecycle"
+      kicker={t("Coordination center")}
+      title={t("Live request lifecycle")}
       icon={<Activity size={19} aria-hidden="true" />}
-      subtitle="Inspect any workspace request end-to-end across demand, provider reservations, rider handoff, and verified receipt."
+      subtitle={t("Inspect any workspace request end-to-end across demand, provider reservations, rider handoff, and verified receipt.")}
       action={
-        <Button size="sm" variant="secondary" onClick={() => onNavigate('radar')}>
-          Open Need Radar
-        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('radar')}>{t("Open Need Radar")+" "}</Button>
       }
     >
       <div className="mm-filter-bar">
-        <Field label="Search requests">
+        <Field label={t("Search requests")}>
           <SearchField
             value={query}
             onChange={setQuery}
-            placeholder="Item, zone, hub, or ID…"
-            label="Search requests in coordination center"
+            placeholder={t("Item, zone, hub, or ID…")}
+            label={t("Search requests in coordination center")}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t("Status")}>
           <select className="mm-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="active">Active requests</option>
-            <option value="all">All records</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="active">{t("Active requests")}</option>
+            <option value="all">{t("All records")}</option>
+            <option value="delivered">{t("Delivered")}</option>
+            <option value="cancelled">{t("Cancelled")}</option>
           </select>
         </Field>
-        <Field label="Essential item">
+        <Field label={t("Essential item")}>
           <select className="mm-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="all">All categories</option>
+            <option value="all">{t("All categories")}</option>
             {w.categories.map((c) => (
               <option key={c} value={c}>
                 {formatTitle(c)}
@@ -133,15 +133,11 @@ export default function CoordinationCenter({
       {!request ? (
         <EmptyState
           icon={<ClipboardList size={28} aria-hidden="true" />}
-          title="No requests in this view"
+          title={t("No requests in this view")}
           action={
-            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
-              Open aid requests
-            </Button>
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>{t("Open aid requests")+" "}</Button>
           }
-        >
-          When a real aid request matches these filters, its full coordination stages appear here.
-        </EmptyState>
+        >{t("When a real aid request matches these filters, its full coordination stages appear here.")+" "}</EmptyState>
       ) : (
         <div
           style={{
@@ -154,7 +150,7 @@ export default function CoordinationCenter({
           className="cc-responsive-grid"
         >
           <nav
-            aria-label="Workspace aid requests"
+            aria-label={t("Workspace aid requests")}
             style={{
               background: 'var(--bg-subtle)',
               borderInlineEnd: '1px solid var(--line)',
@@ -192,8 +188,7 @@ export default function CoordinationCenter({
                     {r.zone} · {formatTitle(r.status)}
                   </span>
                   <small className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
-                    {r.allocated} alloc / {r.delivered} deliv
-                  </small>
+                    {r.allocated}{t("alloc /")+" "}{r.delivered}{t("deliv")+" "}</small>
                 </button>
               );
             })}
@@ -202,28 +197,26 @@ export default function CoordinationCenter({
           <div style={{ padding: '1.25rem', display: 'grid', gap: '1.15rem', background: 'var(--bg-surface)', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
               <div>
-                <p className="mm-card-kicker mono" style={{ marginBottom: '0.25rem' }}>
-                  REQUEST · {request.id.slice(0, 8)}
+                <p className="mm-card-kicker mono" style={{ marginBottom: '0.25rem' }}>{t("REQUEST ·")+" "}{request.id.slice(0, 8)}
                 </p>
                 <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 500 }}>
                   {request.quantity} {request.category} · {request.zone}
                 </h3>
                 <p className="mm-field-hint" style={{ marginTop: '0.2rem' }}>
-                  {request.publicHub} · Needed by {formatDate(request.neededBy)}
+                  {request.publicHub}{t("· Needed by")+" "}{formatDate(request.neededBy)}
                 </p>
               </div>
               <StatusBadge value={request.status} />
             </div>
 
-            {shortage?.hubBlocked&&<Banner tone="warn">Handoff hub is closed or unsafe. Resolve before further physical transfers.</Banner>}
-            {shortage?.guestReferenceBlocked&&<Banner tone="warn">Recipient reference needs independent recovery before a new handoff.</Banner>}
-            {!!shortage?.blockedCommitmentQty&&<Banner tone="warn">{shortage.blockedCommitmentQty} reserved unit(s) blocked. Review stock and custody before releasing them.</Banner>}
+            {shortage?.hubBlocked&&<Banner tone="warn">{t("Handoff hub is closed or unsafe. Resolve before further physical transfers.")}</Banner>}
+            {shortage?.guestReferenceBlocked&&<Banner tone="warn">{t("Recipient reference needs independent recovery before a new handoff.")}</Banner>}
+            {!!shortage?.blockedCommitmentQty&&<Banner tone="warn">{shortage.blockedCommitmentQty}{t("reserved unit(s) blocked. Review stock and custody before releasing them.")}</Banner>}
             {shortage?.unmatched ? (
               <Banner tone="warn">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                   <AlertTriangle size={15} aria-hidden="true" />
-                  {shortage.unmatched} unit(s) still unallocated. No fulfillment is assumed.
-                </span>
+                  {shortage.unmatched}{t("unit(s) still unallocated. No fulfillment is assumed.")+" "}</span>
               </Banner>
             ) : null}
 
@@ -231,12 +224,10 @@ export default function CoordinationCenter({
               <div className="mm-timeline-step mm-timeline-step--done">
                 <ClipboardList size={17} className="mm-timeline-step-icon" aria-hidden="true" />
                 <div>
-                  <strong>1. Community need</strong>
-                  <small>{request.quantity} units · {request.allocated} allocated</small>
+                  <strong>{t("1. Community need")}</strong>
+                  <small>{request.quantity}{t("units ·")+" "}{request.allocated}{t("allocated")}</small>
                   <div style={{ marginTop: '0.45rem' }}>
-                    <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
-                      Open request
-                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>{t("Open request")+" "}</Button>
                   </div>
                 </div>
               </div>
@@ -244,19 +235,16 @@ export default function CoordinationCenter({
               <div className={`mm-timeline-step ${accepted >= request.quantity ? 'mm-timeline-step--done' : ''}`}>
                 <Warehouse size={17} className="mm-timeline-step-icon" aria-hidden="true" />
                 <div style={{ minWidth: 0 }}>
-                  <strong>2. Reservations</strong>
+                  <strong>{t("2. Reservations")}</strong>
                   <small>
-                    {accepted} of {request.quantity} accepted ({rejected.length} declined)
-                  </small>
+                    {accepted}{t("of")+" "}{request.quantity}{t("accepted (")}{rejected.length}{t("declined)")+" "}</small>
                   <div style={{ marginTop: '0.45rem', display: 'grid', gap: '0.25rem' }}>
                     {alloc.map((a) => (
                       <span key={a.id} className="mm-field-hint" style={{ fontSize: '0.7rem' }}>
-                        {w.providers.find((p) => p.id === a.providerId)?.name || 'Provider'}: {a.qty} ({formatTitle(a.status)})
+                        {w.providers.find((p) => p.id === a.providerId)?.name || t("Provider")}: {a.qty} ({formatTitle(a.status)})
                       </span>
                     ))}
-                    <Button size="sm" variant="secondary" onClick={() => onNavigate('allocations')}>
-                      View reservations
-                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('allocations')}>{t("View reservations")+" "}</Button>
                   </div>
                 </div>
               </div>
@@ -264,15 +252,13 @@ export default function CoordinationCenter({
               <div className={`mm-timeline-step ${mission?.status === 'picked-up' || mission?.status === 'delivered' ? 'mm-timeline-step--done' : ''}`}>
                 <Truck size={17} className="mm-timeline-step-icon" aria-hidden="true" />
                 <div>
-                  <strong>3. Rider handoff</strong>
+                  <strong>{t("3. Rider handoff")}</strong>
                   <small>
-                    {mission ? formatTitle(mission.status) : 'Awaiting dispatch'}{mission?.quantity!=null? ` · ${mission.quantity} actual mission units`:''}
-                    {tracking ? ` · ${tracking.confirmedHandoffs}/${tracking.totalHandoffs} attested` : ''}
+                    {mission ? formatTitle(mission.status) : t("Awaiting dispatch")}{mission?.quantity!=null? tm(" · {0} actual mission units",[mission.quantity]):''}
+                    {tracking ? tm(" · {0}/{1} attested",[tracking.confirmedHandoffs,tracking.totalHandoffs]) : ''}
                   </small>
                   <div style={{ marginTop: '0.45rem' }}>
-                    <Button size="sm" variant="secondary" onClick={() => onNavigate('tracking')}>
-                      Open tracking
-                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate('tracking')}>{t("Open tracking")+" "}</Button>
                   </div>
                 </div>
               </div>
@@ -280,14 +266,14 @@ export default function CoordinationCenter({
               <div className={`mm-timeline-step ${request.delivered >= request.quantity ? 'mm-timeline-step--done' : ''}`}>
                 <CheckCircle2 size={17} className="mm-timeline-step-icon" aria-hidden="true" />
                 <div>
-                  <strong>4. Verification</strong>
+                  <strong>{t("4. Verification")}</strong>
                   <small>
-                    {request.delivered} delivered ·{' '}
+                    {request.delivered}{t("delivered ·")}{' '}
                     {mission?.status === 'delivered'
-                      ? 'Receipt verified'
+                      ? t("Receipt verified")
                       : request.delivered > 0
-                        ? 'Partial receipt'
-                        : 'Pending code'}
+                        ? t("Partial receipt")
+                        : t("Pending code")}
                   </small>
                   {tracking?.deliveredAt && <small>{formatDate(tracking.deliveredAt)}</small>}
                 </div>
@@ -295,9 +281,7 @@ export default function CoordinationCenter({
             </div>
 
             <div className="mm-item-divider">
-              <p className="mm-card-kicker" style={{ marginBottom: '0.5rem' }}>
-                Scoped activity trail
-              </p>
+              <p className="mm-card-kicker" style={{ marginBottom: '0.5rem' }}>{t("Scoped activity trail")+" "}</p>
               {history.length ? (
                 <div>
                   {history.map((e) => (
@@ -310,7 +294,7 @@ export default function CoordinationCenter({
                   ))}
                 </div>
               ) : (
-                <p className="mm-field-hint">No recorded events for this request yet.</p>
+                <p className="mm-field-hint">{t("No recorded events for this request yet.")}</p>
               )}
             </div>
           </div>

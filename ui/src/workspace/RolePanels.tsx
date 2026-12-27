@@ -1,3 +1,5 @@
+import { ConfirmDialog } from "../components/dialogs";
+import {t,useLocale,tm} from "../i18n/index";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {createLatestRequest} from '../safetyHelpers.mjs';
 import { toast } from 'sonner';
@@ -23,7 +25,6 @@ import {
   Banner,
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
   Field,
   Form,
@@ -77,6 +78,7 @@ export function RoleOverview({
   nav: View[];
   onNavigate: (v: View) => void;
 }) {
+  useLocale();
   const role = w.member.role;
   const openReqs = w.requests.filter((r) => r.status === 'open');
   const pendingAllocs = w.allocations.filter((a) => a.status === 'reserved');
@@ -91,62 +93,51 @@ export function RoleOverview({
           <div>
             <div className="mm-role-banner-kicker">
               <HeartHandshake size={14} aria-hidden="true" />
-              <span>Personal Aid Workspace</span>
+              <span>{t("Personal Aid Workspace")}</span>
             </div>
-            <h2>Need essential supplies?</h2>
-            <p>
-              Submit a request for an approved public handoff point, follow allocation progress, and verify
-              receipt privately with your one-time code.
-            </p>
+            <h2>{t("Need essential supplies?")}</h2>
+            <p>{t("Submit a request for an approved public handoff point, follow allocation progress, and verify receipt privately with your one-time code.")+" "}</p>
           </div>
-          <Button variant="light" size="lg" onClick={() => onNavigate('requests')}>
-            Request essential aid
-            <ArrowRight size={17} aria-hidden="true" />
+          <Button variant="light" size="lg" onClick={() => onNavigate('requests')}>{t("Request essential aid")+" "}<ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
 
         <div className="mm-stat-strip mm-stat-strip--3">
           <StatTile
-            label="My active requests"
+            label={t("My active requests")}
             value={openReqs.length}
             icon={<HeartHandshake size={15} />}
-            note="Open in this workspace"
+            note={t("Open in this workspace")}
           />
           <StatTile
-            label="Reserved supplies"
+            label={t("Reserved supplies")}
             value={pendingAllocs.length}
             icon={<Box size={15} />}
-            note="Awaiting provider confirmation"
+            note={t("Awaiting provider confirmation")}
           />
           <StatTile
-            label="Active deliveries"
+            label={t("Active deliveries")}
             value={activeMissions.length}
             icon={<Truck size={15} />}
-            note="Assigned missions in progress"
+            note={t("Assigned missions in progress")}
           />
         </div>
 
         <Card
-          title="My recent requests"
-          subtitle="Only your own authorized requests are visible here. Never share your receipt code before physical handoff."
+          title={t("My recent requests")}
+          subtitle={t("Only your own authorized requests are visible here. Never share your receipt code before physical handoff.")}
           action={
-            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>
-              Open requests
-            </Button>
+            <Button size="sm" variant="secondary" onClick={() => onNavigate('requests')}>{t("Open requests")+" "}</Button>
           }
         >
           {w.requests.length === 0 ? (
             <EmptyState
               icon={<HeartHandshake size={26} aria-hidden="true" />}
-              title="No aid requests yet"
+              title={t("No aid requests yet")}
               action={
-                <Button size="sm" onClick={() => onNavigate('requests')}>
-                  Create your first request
-                </Button>
+                <Button size="sm" onClick={() => onNavigate('requests')}>{t("Create your first request")+" "}</Button>
               }
-            >
-              Use public community handoff points only—never home addresses or ID numbers.
-            </EmptyState>
+            >{t("Use public community handoff points only—never home addresses or ID numbers.")+" "}</EmptyState>
           ) : (
             w.requests.slice(0, 4).map((r) => (
               <div className="mm-item-panel" key={r.id}>
@@ -157,12 +148,11 @@ export function RoleOverview({
                   <StatusBadge value={r.status} />
                 </div>
                 <p className="mm-field-hint" style={{ margin: 0 }}>
-                  {r.publicHub} · Needed by {formatDate(r.neededBy)}
+                  {r.publicHub}{t("· Needed by")+" "}{formatDate(r.neededBy)}
                 </p>
-                <ProgressBar value={r.allocated} max={r.quantity} label={`${r.allocated} of ${r.quantity} allocated`} />
+                <ProgressBar value={r.allocated} max={r.quantity} label={tm("{0} of {1} allocated",[r.allocated,r.quantity])} />
                 <span className="mm-field-hint mono">
-                  {r.allocated}/{r.quantity} allocated · {r.delivered} delivered
-                </span>
+                  {r.allocated}/{r.quantity}{t("allocated ·")+" "}{r.delivered}{t("delivered")+" "}</span>
               </div>
             ))
           )}
@@ -178,54 +168,49 @@ export function RoleOverview({
           <div>
             <div className="mm-role-banner-kicker">
               <Truck size={14} aria-hidden="true" />
-              <span>Delivery Mission Workspace</span>
+              <span>{t("Delivery Mission Workspace")}</span>
             </div>
             <h2>
               {activeMissions.length
-                ? `${activeMissions.length} active mission${activeMissions.length === 1 ? '' : 's'} assigned`
-                : 'No active missions right now'}
+                ? tm("{0} active mission{1} assigned",[activeMissions.length,activeMissions.length === 1 ? '' : 's'])
+                : t("No active missions right now")}
             </h2>
-            <p>
-              Accept missions, confirm provider handoffs before pickup, optionally share GPS while active, and
-              enter the recipient’s 6-digit code after delivery.
-            </p>
+            <p>{t("Accept missions, confirm provider handoffs before pickup, optionally share GPS while active, and enter the recipient’s 6-digit code after delivery.")+" "}</p>
           </div>
-          <Button variant="light" size="lg" onClick={() => onNavigate('missions')}>
-            Open missions
-            <ArrowRight size={17} aria-hidden="true" />
+          <Button variant="light" size="lg" onClick={() => onNavigate('missions')}>{t("Open missions")+" "}<ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
 
         <div className="mm-stat-strip mm-stat-strip--3">
-          <StatTile label="Assigned active" value={activeMissions.length} icon={<Truck size={15} />} />
+          <StatTile label={t("Assigned active")} value={activeMissions.length} icon={<Truck size={15} />} />
           <StatTile
-            label="Awaiting acceptance"
+            label={t("Awaiting acceptance")}
             value={w.missions.filter((m) => m.status === 'offered').length}
             icon={<ClipboardCheck size={15} />}
           />
           <StatTile
-            label="Ready for receipt code"
+            label={t("Ready for receipt code")}
             value={w.missions.filter((m) => m.status === 'picked-up').length}
             icon={<KeyRound size={15} />}
           />
         </div>
 
         <Card
-          title="Quick mobile checklist"
-          subtitle="GPS sharing is optional and requires your explicit consent inside Delivery tracking."
+          title={t("Quick mobile checklist")}
+          subtitle={t("GPS sharing is optional and requires your explicit consent inside Delivery tracking.")}
         >
           <div className="mm-quick-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
             <button type="button" className="mm-quick-tile" onClick={() => onNavigate('missions')}>
               <span className="mm-quick-tile-left">
                 <Truck size={18} />
-                <span>Missions & pickup</span>
+                <span>{t("Missions & pickup")}</span>
               </span>
               <ArrowRight size={15} />
             </button>
             <button type="button" className="mm-quick-tile" onClick={() => onNavigate('tracking')}>
               <span className="mm-quick-tile-left">
                 <MapPin size={18} />
-                <span>GPS & incidents</span>
+                <span>{t("GPS & incidents")}</span>
               </span>
               <ArrowRight size={15} />
             </button>
@@ -247,48 +232,40 @@ export function RoleOverview({
           <div>
             <div className="mm-role-banner-kicker">
               <Warehouse size={14} aria-hidden="true" />
-              <span>Inventory & Reservation Workspace</span>
+              <span>{t("Inventory & Reservation Workspace")}</span>
             </div>
-            <h2>Keep stock fresh. Confirm reservations promptly.</h2>
-            <p>
-              Counts older than 24 hours are excluded from new matching. Physically recount stock before
-              updating and confirm handoffs when riders collect.
-            </p>
+            <h2>{t("Keep stock fresh. Confirm reservations promptly.")}</h2>
+            <p>{t("Counts older than 24 hours are excluded from new matching. Physically recount stock before updating and confirm handoffs when riders collect.")+" "}</p>
           </div>
-          <Button variant="light" size="lg" onClick={() => onNavigate('inventory')}>
-            Update inventory
-            <ArrowRight size={17} aria-hidden="true" />
+          <Button variant="light" size="lg" onClick={() => onNavigate('inventory')}>{t("Update inventory")+" "}<ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
 
         <div className="mm-stat-strip mm-stat-strip--3">
           <StatTile
-            label="Pending reservations"
+            label={t("Pending reservations")}
             value={pendingAllocs.length}
             icon={<Box size={15} />}
             alert={pendingAllocs.length > 0}
-            note="Waiting for accept/decline"
+            note={t("Waiting for accept/decline")}
           />
           <StatTile
-            label="Stock needing recount"
+            label={t("Stock needing recount")}
             value={freshnessAlerts.length}
             icon={<AlertCircle size={15} />}
             alert={freshnessAlerts.length > 0}
-            note="Stale or unknown timestamp"
+            note={t("Stale or unknown timestamp")}
           />
           <StatTile
-            label="Active missions"
+            label={t("Active missions")}
             value={activeMissions.length}
             icon={<Truck size={15} />}
-            note="Check handoff attestations"
+            note={t("Check handoff attestations")}
           />
         </div>
 
         {pendingAllocs.length > 0 && (
-          <Banner tone="warn" title={`${pendingAllocs.length} reservation(s) need your decision`}>
-            Review and accept or decline reserved stock so coordinators can dispatch riders or trigger
-            fallback matching.
-          </Banner>
+          <Banner tone="warn" title={tm("{0} reservation(s) need your decision",[pendingAllocs.length])}>{t("Review and accept or decline reserved stock so coordinators can dispatch riders or trigger fallback matching.")+" "}</Banner>
         )}
 
         <div className="mm-quick-grid">
@@ -317,16 +294,12 @@ export function RoleOverview({
           <div>
             <div className="mm-role-banner-kicker">
               <HeartHandshake size={14} aria-hidden="true" />
-              <span>Transparent Contribution Workspace</span>
+              <span>{t("Transparent Contribution Workspace")}</span>
             </div>
-            <h2>Support delivery quotes with full transparency.</h2>
-            <p>
-              Pledges record voluntary commitments only—no payment gateway is connected, and unpaid pledges are
-              never counted as processed money or earnings.
-            </p>
+            <h2>{t("Support delivery quotes with full transparency.")}</h2>
+            <p>{t("Pledges record voluntary commitments only—no payment gateway is connected, and unpaid pledges are never counted as processed money or earnings.")+" "}</p>
           </div>
-          <Button variant="light" size="lg" onClick={() => onNavigate('sponsorship')}>
-            View open quotes ({openOptions.length})
+          <Button variant="light" size="lg" onClick={() => onNavigate('sponsorship')}>{t("View open quotes (")}{openOptions.length})
             <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
@@ -343,25 +316,18 @@ export function RoleOverview({
           <div>
             <div className="mm-role-banner-kicker">
               <Activity size={14} aria-hidden="true" />
-              <span>Read-only Transparency Workspace</span>
+              <span>{t("Read-only Transparency Workspace")}</span>
             </div>
-            <h2>Independent aggregate oversight.</h2>
-            <p>
-              Monitor demand, stock freshness, neighborhood gaps, and recorded outcomes. Zero personal
-              beneficiary records, contact details, or precise rider locations are exposed.
-            </p>
+            <h2>{t("Independent aggregate oversight.")}</h2>
+            <p>{t("Monitor demand, stock freshness, neighborhood gaps, and recorded outcomes. Zero personal beneficiary records, contact details, or precise rider locations are exposed.")+" "}</p>
           </div>
           <a className="mm-btn mm-btn--light mm-btn--lg" href={`${net.base}/${w.id}/report`}>
-            <ArrowDownToLine size={17} aria-hidden="true" />
-            Export CSV
-          </a>
+            <ArrowDownToLine size={17} aria-hidden="true" />{t("Export CSV")+" "}</a>
         </div>
 
         <ImpactMetricsCard w={w} />
 
-        <Banner tone="info" title="Observer access scope">
-          Observer accounts cannot modify stock, approve participants, assign riders, or verify deliveries.
-        </Banner>
+        <Banner tone="info" title={t("Observer access scope")}>{t("Observer accounts cannot modify stock, approve participants, assign riders, or verify deliveries.")+" "}</Banner>
       </div>
     );
   }
@@ -373,28 +339,21 @@ export function RoleOverview({
         <div>
           <div className="mm-role-banner-kicker">
             <ShieldCheck size={14} aria-hidden="true" />
-            <span>Coordinator Command Center</span>
+            <span>{t("Coordinator Command Center")}</span>
           </div>
-          <h2>Monitor needs, stock freshness, and live missions.</h2>
-          <p>
-            Every record shown comes from the authenticated workspace. Human coordinators approve access,
-            verify evidence, dispatch riders, and reconcile exceptions.
-          </p>
+          <h2>{t("Monitor needs, stock freshness, and live missions.")}</h2>
+          <p>{t("Every record shown comes from the authenticated workspace. Human coordinators approve access, verify evidence, dispatch riders, and reconcile exceptions.")+" "}</p>
         </div>
         <div className="mm-actions">
-          <Button variant="light" onClick={() => onNavigate('radar')}>
-            Need Radar
-          </Button>
-          <Button variant="ghost-dark" onClick={() => onNavigate('participants')}>
-            Participants
-          </Button>
+          <Button variant="light" onClick={() => onNavigate('radar')}>{t("Need Radar")+" "}</Button>
+          <Button variant="ghost-dark" onClick={() => onNavigate('participants')}>{t("Participants")+" "}</Button>
         </div>
       </div>
 
       {(overdueCount > 0 || staleCount > 0) && (
-        <Banner tone="warn" title="Operational attention needed">
-          {overdueCount > 0 ? `${overdueCount} overdue request(s). ` : ''}
-          {staleCount > 0 ? `${staleCount} stock listing(s) need fresh 24-hour reconfirmation.` : ''}
+        <Banner tone="warn" title={t("Operational attention needed")}>
+          {overdueCount > 0 ? tm("{0} overdue request(s). ",[overdueCount]) : ''}
+          {staleCount > 0 ? tm("{0} stock listing(s) need fresh 24-hour reconfirmation.",[staleCount]) : ''}
         </Banner>
       )}
 
@@ -417,8 +376,8 @@ export function RoleOverview({
 
       <Suspense
         fallback={
-          <Card title="Live request lifecycle">
-            <p className="mm-field-hint">Loading coordination center…</p>
+          <Card title={t("Live request lifecycle")}>
+            <p className="mm-field-hint">{t("Loading coordination center…")}</p>
           </Card>
         }
       >
@@ -431,18 +390,19 @@ export function RoleOverview({
 }
 
 export function ImpactMetricsCard({ w }: { w: net.Workspace }) {
+  useLocale();
   const impact = w.impact;
   if (!impact) {
     return (
-      <Card title="Your workspace" subtitle="Only records authorized for your role are shown.">
+      <Card title={t("Your workspace")} subtitle={t("Only records authorized for your role are shown.")}>
         <div className="mm-stat-strip mm-stat-strip--3">
-          <StatTile label="Visible requests" value={w.requests.length} icon={<HeartHandshake size={15} />} />
+          <StatTile label={t("Visible requests")} value={w.requests.length} icon={<HeartHandshake size={15} />} />
           <StatTile
-            label="Reserved allocations"
+            label={t("Reserved allocations")}
             value={w.allocations.filter((a) => a.status === 'reserved').length}
             icon={<Box size={15} />}
           />
-          <StatTile label="Visible missions" value={w.missions.length} icon={<Truck size={15} />} />
+          <StatTile label={t("Visible missions")} value={w.missions.length} icon={<Truck size={15} />} />
         </div>
       </Card>
     );
@@ -452,49 +412,46 @@ export function ImpactMetricsCard({ w }: { w: net.Workspace }) {
     <div className="mm-stack">
       <div className="mm-stat-strip">
         <StatTile
-          label="Recorded requests"
+          label={t("Recorded requests")}
           value={impact.requests}
           icon={<HeartHandshake size={15} />}
-          note="Submitted in workspace"
+          note={t("Submitted in workspace")}
         />
         <StatTile
-          label="Verified deliveries"
+          label={t("Verified deliveries")}
           value={impact.verifiedDeliveries}
           icon={<ClipboardCheck size={15} />}
-          note="Confirmed by recipient OTP"
+          note={t("Confirmed by recipient OTP")}
         />
         <StatTile
-          label="Delivery quotes"
+          label={t("Delivery quotes")}
           value={formatMoney(impact.deliveryFeesQuotedPkr)}
           icon={<Truck size={15} />}
-          note="Agreed quotes, not earnings"
+          note={t("Agreed quotes, not earnings")}
         />
         <StatTile
-          label="Sponsor pledges"
+          label={t("Sponsor pledges")}
           value={formatMoney(impact.sponsorshipPledgedPkr)}
           icon={<ShieldCheck size={15} />}
-          note="Unpaid commitments, not payments"
+          note={t("Unpaid commitments, not payments")}
         />
       </div>
 
-      {!!impact.partialCommitmentReviewPkr&&<Banner tone="warn">{formatMoney(impact.partialCommitmentReviewPkr)} unpaid partial-receipt commitments require review. Not payments.</Banner>}
+      {!!impact.partialCommitmentReviewPkr&&<Banner tone="warn">{formatMoney(impact.partialCommitmentReviewPkr)}{t("unpaid partial-receipt commitments require review. Not payments.")}</Banner>}
       {!!impact.partialReceipts && (
         <Banner tone="info">
-          {impact.partialReceipts} partial receipt(s) recorded separately from completed missions.
-        </Banner>
+          {impact.partialReceipts}{t("partial receipt(s) recorded separately from completed missions.")+" "}</Banner>
       )}
 
       <Card
-        title="Fulfillment by essential item"
-        subtitle="Category-specific units from live workspace records. Unlike units are never summed."
+        title={t("Fulfillment by essential item")}
+        subtitle={t("Category-specific units from live workspace records. Unlike units are never summed.")}
         action={
           <a className="mm-btn mm-btn--secondary mm-btn--sm" href={`${net.base}/${w.id}/report`}>
-            <ArrowDownToLine size={14} aria-hidden="true" />
-            Export CSV
-          </a>
+            <ArrowDownToLine size={14} aria-hidden="true" />{t("Export CSV")+" "}</a>
         }
       >
-        <Suspense fallback={<div className="mm-field-hint">Loading chart…</div>}>
+        <Suspense fallback={<div className="mm-field-hint">{t("Loading chart…")}</div>}>
           <ImpactChart categories={impact.categories} />
         </Suspense>
 
@@ -502,14 +459,14 @@ export function ImpactMetricsCard({ w }: { w: net.Workspace }) {
           <table className="mm-table">
             <thead>
               <tr>
-                <th>Essential item</th>
-                <th className="mm-num">Requested</th>
-                <th className="mm-num">Allocated</th>
-                <th className="mm-num">Delivered</th>
-                <th className="mm-num">Safe allocatable</th>
-                <th className="mm-num">Reported free</th>
-                <th className="mm-num">Blocked free</th>
-                <th className="mm-num">Cancelled remainder</th>
+                <th>{t("Essential item")}</th>
+                <th className="mm-num">{t("Requested")}</th>
+                <th className="mm-num">{t("Allocated")}</th>
+                <th className="mm-num">{t("Delivered")}</th>
+                <th className="mm-num">{t("Safe allocatable")}</th>
+                <th className="mm-num">{t("Reported free")}</th>
+                <th className="mm-num">{t("Blocked free")}</th>
+                <th className="mm-num">{t("Cancelled remainder")}</th>
               </tr>
             </thead>
             <tbody>
@@ -535,31 +492,32 @@ export function ImpactMetricsCard({ w }: { w: net.Workspace }) {
 
 /* Participants & Membership (Admin) */
 export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const [role, setRole] = useState<net.Role>('citizen');
   const entities = (role === 'provider' ? w.providers : role === 'rider' ? w.riders : []).filter(x => !x.retiredAt && x.active !== false);
 
   return (
     <div className="mm-split">
       <Card
-        title="Register providers"
-        subtitle="Coordinator-created providers are pre-approved. Send a private invitation so they can join."
+        title={t("Register providers")}
+        subtitle={t("Coordinator-created providers are pre-approved. Send a private invitation so they can join.")}
       >
         <Form
           busy={busy}
-          button="Register provider"
+          button={t("Register provider")}
           submit={(f) => act('provider.create', { name: str(f, 'name'), zone: str(f, 'zone') })}
         >
-          <Field label="Organization name">
+          <Field label={t("Organization name")}>
             <Input name="name" maxLength={80} required />
           </Field>
-          <Field label="Neighborhood">
+          <Field label={t("Neighborhood")}>
             <Select name="zone" options={opts(w.zones)} />
           </Field>
         </Form>
 
         <div className="mm-item-divider">
           {w.providers.length === 0 ? (
-            <EmptyState>No registered providers yet.</EmptyState>
+            <EmptyState>{t("No registered providers yet.")}</EmptyState>
           ) : (
             w.providers.map((p) => (
               <article className="mm-record" key={p.id}>
@@ -568,14 +526,14 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
                   <p className="mm-record-meta">{p.zone}</p>
                 </div>
                 <div className="mm-actions">
-                  <StatusBadge value={p.retiredAt ? 'neutral' : p.approved ? 'approved' : 'pending approval'} label={p.retiredAt ? 'Retired historical record' : undefined} />
+                  <StatusBadge value={p.retiredAt ? 'neutral' : p.approved ? 'approved' : 'pending approval'} label={p.retiredAt ? t("Retired historical record") : undefined} />
                   <Button
                     size="sm"
                     disabled={busy || !!p.retiredAt}
                     variant="secondary"
                     onClick={() => void act('provider.approve', { providerId: p.id, approved: !p.approved })}
                   >
-                    {p.approved ? 'Remove approval' : 'Approve'}
+                    {p.approved ? t("Remove approval") : t("Approve")}
                   </Button>
                 </div>
               </article>
@@ -585,25 +543,25 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
       </Card>
 
       <Card
-        title="Register riders"
-        subtitle="Register delivery riders before issuing private role invitations."
+        title={t("Register riders")}
+        subtitle={t("Register delivery riders before issuing private role invitations.")}
       >
         <Form
           busy={busy}
-          button="Register rider"
+          button={t("Register rider")}
           submit={(f) => act('rider.create', { name: str(f, 'name'), zone: str(f, 'zone') })}
         >
-          <Field label="Rider display name">
+          <Field label={t("Rider display name")}>
             <Input name="name" maxLength={80} required />
           </Field>
-          <Field label="Neighborhood">
+          <Field label={t("Neighborhood")}>
             <Select name="zone" options={opts(w.zones)} />
           </Field>
         </Form>
 
         <div className="mm-item-divider">
           {w.riders.length === 0 ? (
-            <EmptyState>No registered riders yet.</EmptyState>
+            <EmptyState>{t("No registered riders yet.")}</EmptyState>
           ) : (
             w.riders.map((r) => (
               <article className="mm-record" key={r.id}>
@@ -611,7 +569,7 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
                   <strong>{r.name}</strong>
                   <p className="mm-record-meta">{r.zone}</p>
                 </div>
-                <StatusBadge value={r.retiredAt ? 'neutral' : r.active ? 'active' : 'inactive'} label={r.retiredAt ? 'Retired historical record' : undefined} />
+                <StatusBadge value={r.retiredAt ? 'neutral' : r.active ? 'active' : 'inactive'} label={r.retiredAt ? t("Retired historical record") : undefined} />
               </article>
             ))
           )}
@@ -619,15 +577,15 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
       </Card>
 
       <Card
-        title="Invite a participant"
-        subtitle="One-time invitation grants a single role. Share privately with the intended participant."
+        title={t("Invite a participant")}
+        subtitle={t("One-time invitation grants a single role. Share privately with the intended participant.")}
       >
         <Form
           busy={busy}
-          button="Create invitation"
+          button={t("Create invitation")}
           submit={(f) => act('member.invite', { role, entityId: str(f, 'entityId') || null })}
         >
-          <Field label="Participant role">
+          <Field label={t("Participant role")}>
             <select className="mm-select" value={role} onChange={(e) => setRole(e.target.value as net.Role)}>
               {['citizen', 'provider', 'rider', 'sponsor', 'observer'].map((r) => (
                 <option key={r} value={r}>
@@ -637,7 +595,7 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
             </select>
           </Field>
           {(role === 'provider' || role === 'rider') && (
-            <Field label="Assigned participant">
+            <Field label={t("Assigned participant")}>
               <Select key={role} name="entityId" options={entities.map((x) => ({ id: x.id, label: x.name }))} />
             </Field>
           )}
@@ -645,8 +603,8 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
       </Card>
 
       <Card
-        title="Workspace membership"
-        subtitle="Membership and permissions are enforced strictly by the server."
+        title={t("Workspace membership")}
+        subtitle={t("Membership and permissions are enforced strictly by the server.")}
       >
         {w.members.map((m) => {
           const {name, reference} = memberLabel(m,(w as net.Workspace & {onboarding?: {applications?: {memberId?: string; status: string; displayName: string}[]}}).onboarding?.applications || [],w.providers,w.riders);
@@ -654,12 +612,12 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
             <article className="mm-record" key={m.id}>
               <div className="mm-record-main">
                 <strong>{name} · {formatTitle(m.role)}</strong>
-                <p className="mm-record-meta">Member reference: {reference}</p>
+                <p className="mm-record-meta">{t("Member reference:")+" "}{reference}</p>
               </div>
               {m.role !== 'admin' && (
                 <ConfirmDialog
                   size="sm"
-                  label="Revoke"
+                  label={t("Revoke")}
                   body={'Remove workspace access for '+name+' ('+formatTitle(m.role)+', member '+reference+')? Check the intended member before confirming. Provider or rider records are retired for historical accountability; register a new representative as a new entity.'}
                   busy={busy}
                   onConfirm={() => void act('member.revoke', { memberId: m.id })}
@@ -675,18 +633,19 @@ export function ParticipantsPanel({ w, act, busy }: { w: net.Workspace; act: Act
 
 /* Inventory Panel (Provider & Admin) */
 export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   return (
     <div className="mm-split mm-split--weighted">
       <Card
-        title="Confirm actual stock"
-        subtitle="Counts older than 24 hours, or without a confirmation timestamp, are excluded from new matching. Accurate shortages are recorded; blocked commitments require coordinator review instead of invented counts. Physical custody is deducted once at handoff."
+        title={t("Confirm actual stock")}
+        subtitle={t("Counts older than 24 hours, or without a confirmation timestamp, are excluded from new matching. Accurate shortages are recorded; blocked commitments require coordinator review instead of invented counts. Physical custody is deducted once at handoff.")}
       >
         {!w.providers.length ? (
-          <EmptyState>Register a provider before entering stock.</EmptyState>
+          <EmptyState>{t("Register a provider before entering stock.")}</EmptyState>
         ) : (
           <Form
             busy={busy}
-            button="Save confirmed stock"
+            button={t("Save confirmed stock")}
             submit={(f) =>
               act('stock.set', {
                 providerId: str(f, 'providerId'),
@@ -706,38 +665,38 @@ export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; b
               })
             }
           >
-            <Field label="Provider">
+            <Field label={t("Provider")}>
               <Select name="providerId" options={w.providers.filter(p => !p.retiredAt).map((p) => ({ id: p.id, label: p.name }))} />
             </Field>
-            <Field label="Essential item">
+            <Field label={t("Essential item")}>
               <Select name="category" options={opts(w.categories)} />
             </Field>
-            <Field label="Total on-hand quantity">
+            <Field label={t("Total on-hand quantity")}>
               <Input name="quantity" type="number" min={0} max={100000} required />
             </Field>
             {w.pilot?.enabled && (
               <>
-                <Field label="Physically safe units (undamaged & unexpired)">
+                <Field label={t("Physically safe units (undamaged & unexpired)")}>
                   <Input name="safeQuantity" type="number" min={0} max={100000} required />
                 </Field>
-                <Field label="Packaging condition">
+                <Field label={t("Packaging condition")}>
                   <Select name="condition" options={opts(['intact', 'damaged', 'unknown'])} />
                 </Field>
-                <Field label="Earliest expiry (required for consumables)">
+                <Field label={t("Earliest expiry (required for consumables)")}>
                   <Input name="expiryAt" type="datetime-local" />
                 </Field>
-                <Field label="Batch / lot ID">
+                <Field label={t("Batch / lot ID")}>
                   <Input name="batchId" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
                 </Field>
-                <Field label="Stock source reference">
+                <Field label={t("Stock source reference")}>
                   <Input name="sourceReference" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
                 </Field>
-                <Field label="Internal count reference (no personal data)">
+                <Field label={t("Internal count reference (no personal data)")}>
                   <Input name="qualityReference" maxLength={80} pattern="[-A-Za-z0-9_.]{3,80}" required />
                 </Field>
                 <label className="mm-check-row">
                   <input type="checkbox" name="physicallyConfirmed" required />
-                  <span>Confirm actual count, condition, and expiry</span>
+                  <span>{t("Confirm actual count, condition, and expiry")}</span>
                 </label>
               </>
             )}
@@ -746,11 +705,11 @@ export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; b
       </Card>
 
       <Card
-        title="Provider availability & freshness"
-        subtitle="Distinguishes fresh (<24h), stale (>24h), unknown (no timestamp), and unreported counts. Not independently audited."
+        title={t("Provider availability & freshness")}
+        subtitle={t("Distinguishes fresh (<24h), stale (>24h), unknown (no timestamp), and unreported counts. Not independently audited.")}
       >
         {!w.providers.length ? (
-          <EmptyState>No provider inventory recorded yet.</EmptyState>
+          <EmptyState>{t("No provider inventory recorded yet.")}</EmptyState>
         ) : (
           <div className="mm-stack">
             {w.providers.map((p) => (
@@ -769,11 +728,11 @@ export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; b
                   <table className="mm-table">
                     <thead>
                       <tr>
-                        <th>Item</th>
-                        <th className="mm-num">On hand</th>
-                        <th className="mm-num">Reported free</th>
-                        <th className="mm-num">Fresh safe allocatable</th>
-                        <th>Freshness</th>
+                        <th>{t("Item")}</th>
+                        <th className="mm-num">{t("On hand")}</th>
+                        <th className="mm-num">{t("Reported free")}</th>
+                        <th className="mm-num">{t("Fresh safe allocatable")}</th>
+                        <th>{t("Freshness")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -811,6 +770,7 @@ export function InventoryPanel({ w, act, busy }: { w: net.Workspace; act: Act; b
 /* Request Form & List (Citizen & Admin) */
 type IntakeSuggestion=net.Intake&{missingFields?:string[];ambiguousFields?:string[];needsClarification?:boolean;notice?:string;geminiPreview?:string;previewToken?:string;humanReviewRequired?:boolean};
 function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const [natural, setNatural] = useState('');
   const [parsing, setParsing] = useState(false);
   const [extraction, setExtraction] = useState<IntakeSuggestion | null>(null);
@@ -856,47 +816,45 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
 
   return (
     <Card
-      title="Request essential aid"
-      subtitle="Use public meeting points only. Do not enter phone numbers, ID documents, or home addresses."
+      title={t("Request essential aid")}
+      subtitle={t("Use public meeting points only. Do not enter phone numbers, ID documents, or home addresses.")}
     >
       <div className="mm-intake">
         <p className="mm-card-kicker" style={{ margin: 0 }}>
-          <Sparkles size={13} aria-hidden="true" />
-          Smart intake helper
-        </p>
-        <p>Describe only the essential item, quantity, neighborhood and deadline in Urdu, Roman Urdu, or English. Do not include personal or medical details. Extraction is local by default. Restricted AI, if authorized, requires review of a minimized task-only preview and separate consent.</p>
+          <Sparkles size={13} aria-hidden="true" />{t("Smart intake helper")+" "}</p>
+        <p>{t("Describe only the essential item, quantity, neighborhood and deadline in Urdu, Roman Urdu, or English. Do not include personal or medical details. Extraction is local by default. Restricted AI, if authorized, requires review of a minimized task-only preview and separate consent.")}</p>
         <Textarea
-          aria-label="Describe aid request"
-          placeholder="e.g. Lyari mein bees ration packs chahiye"
+          aria-label={t("Describe aid request")}
+          placeholder={t("e.g. Lyari mein bees ration packs chahiye")}
           value={natural}
           onChange={(e) => editNatural(e.target.value)}
           maxLength={400}
         />
         <div>
           <Button size="sm" variant="secondary" disabled={parsing || busy || !natural.trim()} onClick={() => void parse()}>
-            {parsing ? 'Extracting…' : 'Extract details'}
+            {parsing ? t("Extracting…") : t("Extract details")}
           </Button>
         </div>
         {intakeError && <Banner tone="error" role="alert">{intakeError}</Banner>}
         {extraction && (
           <div className="mm-stack" role="status">
-            <p className="mm-field-hint">Source: {extraction.source === 'gemini' ? 'Restricted Gemini suggestion (requires review)' : 'Local rules'}. {extraction.notice || ''}</p>
-            <p><strong>Review suggestions:</strong> {extraction.category||'Item needs clarification'} · {extraction.quantity??'Quantity needs clarification'} · {extraction.zone||'Neighborhood needs clarification'} · {extraction.deadline||'Time not confirmed'}</p>
-            {extraction.missingFields?.length ? <p className="mm-field-hint">Clarify manually: {extraction.missingFields.join(', ')}.</p> : null}
-            {extraction.deadline && <p className="mm-field-hint">Suggested time {extraction.deadline}; select the actual date manually.</p>}
-            {w.pilot?.enabled&&extraction.zone&&<p className="mm-field-hint">Choose an approved hub in {extraction.zone} manually.</p>}
-            {extraction.ambiguousFields?.length ? <Banner tone="warn">Conflicting or ambiguous details: {extraction.ambiguousFields.join(', ')}. Check them manually.</Banner> : null}
-            {extraction.source==='gemini'&&<label className="mm-check-row"><input type="checkbox" checked={reviewedAiFields} onChange={e=>setReviewedAiFields(e.target.checked)}/> I personally checked these suggestions against the request.</label>}
-            <Button size="sm" variant="secondary" disabled={busy||parsing||(extraction.source==='gemini'&&!reviewedAiFields)} onClick={applySuggestions}>Fill blank fields from suggestions</Button>
-            <p className="mm-field-hint">Existing fields are never overwritten. Verify every detail before submitting.</p>
+            <p className="mm-field-hint">{t("Source:")+" "}{extraction.source === 'gemini' ? t("Restricted Gemini suggestion (requires review)") : t("Local rules")}. {extraction.notice || ''}</p>
+            <p><strong>{t("Review suggestions:")}</strong> {extraction.category||t("Item needs clarification")} · {extraction.quantity??t("Quantity needs clarification")} · {extraction.zone||t("Neighborhood needs clarification")} · {extraction.deadline||t("Time not confirmed")}</p>
+            {extraction.missingFields?.length ? <p className="mm-field-hint">{t("Clarify manually:")+" "}{extraction.missingFields.join(', ')}.</p> : null}
+            {extraction.deadline && <p className="mm-field-hint">{t("Suggested time")+" "}{extraction.deadline}{t("; select the actual date manually.")}</p>}
+            {w.pilot?.enabled&&extraction.zone&&<p className="mm-field-hint">{t("Choose an approved hub in")+" "}{extraction.zone}{t("manually.")}</p>}
+            {extraction.ambiguousFields?.length ? <Banner tone="warn">{t("Conflicting or ambiguous details:")+" "}{extraction.ambiguousFields.join(', ')}{t(". Check them manually.")}</Banner> : null}
+            {extraction.source==='gemini'&&<label className="mm-check-row"><input type="checkbox" checked={reviewedAiFields} onChange={e=>setReviewedAiFields(e.target.checked)}/>{t("I personally checked these suggestions against the request.")}</label>}
+            <Button size="sm" variant="secondary" disabled={busy||parsing||(extraction.source==='gemini'&&!reviewedAiFields)} onClick={applySuggestions}>{t("Fill blank fields from suggestions")}</Button>
+            <p className="mm-field-hint">{t("Existing fields are never overwritten. Verify every detail before submitting.")}</p>
             {w.member.role==='admin'&&extraction.geminiPreview&&extraction.previewToken&&(
               <div className="mm-stack">
-                <strong>Optional restricted AI extraction</strong>
-                <p className="mm-field-hint">Exact minimized task-only data that would be sent to Gemini. External processing is optional; you can enter missing fields manually. Remove anything private first.</p>
+                <strong>{t("Optional restricted AI extraction")}</strong>
+                <p className="mm-field-hint">{t("Exact minimized task-only data that would be sent to Gemini. External processing is optional; you can enter missing fields manually. Remove anything private first.")}</p>
                 <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',margin:0}} data-testid="gemini-preview">{extraction.geminiPreview}</pre>
-                <label className="mm-check-row"><input type="checkbox" checked={adultProfessional} onChange={e=>setAdultProfessional(e.target.checked)}/> I am an adult, authorized professional coordinator, using this for the approved work purpose.</label>
-                <label className="mm-check-row"><input type="checkbox" checked={externalConsent} onChange={e=>setExternalConsent(e.target.checked)}/> I reviewed the exact preview, confirm it contains no personal or sensitive data, and consent to sending it to Gemini.</label>
-                <Button size="sm" variant="secondary" disabled={busy||parsing||!adultProfessional||!externalConsent} onClick={()=>void parse('gemini')}>Send reviewed preview to Gemini</Button>
+                <label className="mm-check-row"><input type="checkbox" checked={adultProfessional} onChange={e=>setAdultProfessional(e.target.checked)}/>{t("I am an adult, authorized professional coordinator, using this for the approved work purpose.")}</label>
+                <label className="mm-check-row"><input type="checkbox" checked={externalConsent} onChange={e=>setExternalConsent(e.target.checked)}/>{t("I reviewed the exact preview, confirm it contains no personal or sensitive data, and consent to sending it to Gemini.")}</label>
+                <Button size="sm" variant="secondary" disabled={busy||parsing||!adultProfessional||!externalConsent} onClick={()=>void parse('gemini')}>{t("Send reviewed preview to Gemini")}</Button>
               </div>
             )}
           </div>
@@ -905,7 +863,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
 
       <Form
         busy={busy||parsing}
-        button="Create aid request"
+        button={t("Create aid request")}
         submit={async (f) => {
           const neededBy = str(f, 'neededBy');
           const ok = await act('request.create', {
@@ -928,7 +886,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
           return ok;
         }}
       >
-        <Field label="Essential item">
+        <Field label={t("Essential item")}>
           <select
             name="category"
             className="mm-select"
@@ -936,17 +894,17 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            <option value="">Select…</option>
+            <option value="">{t("Select…")}</option>
             {opts(w.categories).map((x) => (
               <option key={x.id} value={x.id}>
-                {x.label}
+                {t(x.label)}
               </option>
             ))}
           </select>
         </Field>
-        {w.requestPolicy && <p className="mm-field-hint">Pilot limit: {w.requestPolicy.activeRequests} active requests and {w.requestPolicy.outstandingUnitsPerCategory} outstanding units per category, per recipient account. Stock is reserved only after coordinator approval.</p>}
-        {w.member.role==='admin' && <Field label="Quota exception reason (only if needed)"><Input name="exceptionReason" minLength={8} maxLength={200}/></Field>}
-        <Field label="Units needed">
+        {w.requestPolicy && <p className="mm-field-hint">{t("Pilot limit:")+" "}{w.requestPolicy.activeRequests}{t("active requests and")+" "}{w.requestPolicy.outstandingUnitsPerCategory}{t("outstanding units per category, per recipient account. Stock is reserved only after coordinator approval.")}</p>}
+        {w.member.role==='admin' && <Field label={t("Quota exception reason (only if needed)")}><Input name="exceptionReason" minLength={8} maxLength={200}/></Field>}
+        <Field label={t("Units needed")}>
           <Input
             name="quantity"
             type="number"
@@ -959,7 +917,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
         </Field>
         {w.pilot?.enabled ? (
           <Field
-            label="Approved public handoff hub"
+            label={t("Approved public handoff hub")}
             hint={
               !w.pilot.hubs.some((h) => h.status === 'approved')
                 ? 'Ask your coordinator to approve a public hub first.'
@@ -975,7 +933,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
           </Field>
         ) : (
           <>
-            <Field label="Neighborhood">
+            <Field label={t("Neighborhood")}>
               <select
                 name="zone"
                 className="mm-select"
@@ -983,23 +941,23 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
               >
-                <option value="">Select…</option>
+                <option value="">{t("Select…")}</option>
                 {opts(w.zones).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.label}
+                    {t(x.label)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Public handoff point (legacy)">
-              <Input name="publicHub" maxLength={100} required placeholder="Community hall or distribution point" />
+            <Field label={t("Public handoff point (legacy)")}>
+              <Input name="publicHub" maxLength={100} required placeholder={t("Community hall or distribution point")} />
             </Field>
           </>
         )}
-        <Field label="Needed by (optional)">
+        <Field label={t("Needed by (optional)")}>
           <Input name="neededBy" type="datetime-local" />
         </Field>
-        <Field label="Description (optional)">
+        <Field label={t("Description (optional)")}>
           <Textarea
             name="description"
             maxLength={200}
@@ -1013,6 +971,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
 }
 
 export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const creator = ['admin', 'citizen'].includes(w.member.role);
   const eligibleRiders = w.riders.filter(r => riderEligible(w,r));
   const [query, setQuery] = useState('');
@@ -1040,22 +999,22 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
     <div className={creator ? 'mm-split mm-split--weighted' : 'mm-stack'}>
       {creator && <RequestForm key={w.id} w={w} act={act} busy={busy} />}
       <Card
-        title="Aid requests"
-        subtitle="Matching uses fresh, approved stock only. Deadlines are coordination cues, not medical triage."
+        title={t("Aid requests")}
+        subtitle={t("Matching uses fresh, approved stock only. Deadlines are coordination cues, not medical triage.")}
       >
         {w.requests.length > 0 && (
           <div className="mm-filter-bar">
-            <Field label="Search">
+            <Field label={t("Search")}>
               <SearchField
                 value={query}
                 onChange={(v) => {
                   setQuery(v);
                   setPage(1);
                 }}
-                placeholder="Category, zone, or hub…"
+                placeholder={t("Category, zone, or hub…")}
               />
             </Field>
-            <Field label="Status">
+            <Field label={t("Status")}>
               <select
                 className="mm-select"
                 value={statusFilter}
@@ -1064,18 +1023,18 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                   setPage(1);
                 }}
               >
-                <option value="all">All</option>
-                <option value="open">Open</option>
-                <option value="dispatched">Dispatched</option>
-                <option value="delivered">Delivered</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="all">{t("All")}</option>
+                <option value="open">{t("Open")}</option>
+                <option value="dispatched">{t("Dispatched")}</option>
+                <option value="delivered">{t("Delivered")}</option>
+                <option value="cancelled">{t("Cancelled")}</option>
               </select>
             </Field>
           </div>
         )}
 
         {filtered.length === 0 ? (
-          <EmptyState>No authorized aid requests match this view.</EmptyState>
+          <EmptyState>{t("No authorized aid requests match this view.")}</EmptyState>
         ) : (
           <>
             <div className="mm-stack">
@@ -1105,7 +1064,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       </div>
                       <div className="mm-actions">
                         <StatusBadge value={r.status} />
-                        {open && <StatusBadge value={r.approvalStatus==='approved'?'approved':'pending'} label={r.approvalStatus==='approved'?'Approved':'Pending coordinator approval'} />}
+                        {open && <StatusBadge value={r.approvalStatus==='approved'?'approved':'pending'} label={r.approvalStatus==='approved'?t("Approved"):t("Pending coordinator approval")} />}
                         {r.deadlineStatus && ['overdue', 'due-soon'].includes(r.deadlineStatus) && (
                           <StatusBadge value={r.deadlineStatus} />
                         )}
@@ -1120,7 +1079,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
 
                     <ProgressBar value={r.allocated} max={r.quantity} />
                     <p className="mm-field-hint mono" style={{ margin: 0 }}>
-                      {r.allocated}/{r.quantity} allocated · {r.delivered} delivered · Needed:{' '}
+                      {r.allocated}/{r.quantity}{t("allocated ·")+" "}{r.delivered}{t("delivered · Needed:")}{' '}
                       {formatDate(r.neededBy)}
                     </p>
 
@@ -1131,12 +1090,12 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                           disabled={busy}
                           onClick={() => void act('request.match', { requestId: r.id })}
                         >
-                          {r.approvalStatus==='approved'?'Match available supply':'Approve and match supply'}
+                          {r.approvalStatus==='approved'?t("Match available supply"):t("Approve and match supply")}
                         </Button>}
                         <ConfirmDialog
                           size="sm"
-                          label="Cancel request"
-                          body="Confirm no goods physically changed custody. This cancels only the remaining uncollected request; verified units are retained."
+                          label={t("Cancel request")}
+                          body={t("Confirm no goods physically changed custody. This cancels only the remaining uncollected request; verified units are retained.")}
                           busy={busy}
                           onConfirm={() => void act('request.cancel', { requestId: r.id, confirmedNoPhysicalHandoff: true })}
                         />
@@ -1144,9 +1103,9 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                     )}
 
                     {canMatch && r.approvalStatus!=='approved' && <details className="mm-item-divider">
-                      <summary>Document a coordinator quota exception</summary>
-                      <Form busy={busy} button="Approve exception and match" submit={f=>act('request.match',{requestId:r.id,exceptionReason:str(f,'exceptionReason')})}>
-                        <Field label="Exception reason"><Input name="exceptionReason" minLength={8} maxLength={200} required/></Field>
+                      <summary>{t("Document a coordinator quota exception")}</summary>
+                      <Form busy={busy} button={t("Approve exception and match")} submit={f=>act('request.match',{requestId:r.id,exceptionReason:str(f,'exceptionReason')})}>
+                        <Field label={t("Exception reason")}><Input name="exceptionReason" minLength={8} maxLength={200} required/></Field>
                       </Form>
                     </details>}
                     {canManage && (
@@ -1154,7 +1113,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                         <Form
                           busy={busy}
                           variant="secondary"
-                          button="Update deadline"
+                          button={t("Update deadline")}
                           submit={(f) =>
                             act('request.reschedule', {
                               requestId: r.id,
@@ -1162,7 +1121,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                             })
                           }
                         >
-                          <Field label="New future deadline">
+                          <Field label={t("New future deadline")}>
                             <Input name="newDeadline" type="datetime-local" required />
                           </Field>
                         </Form>
@@ -1171,12 +1130,12 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
 
                     {w.pilot?.enabled && (w.member.role === 'admin' || r.mine && open) && ['open','dispatched'].includes(r.status) && (
                       <details className="mm-item-divider">
-                        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Reassign to another approved public hub before handoff</summary>
-                        <p className="mm-field-hint">If goods physically changed custody, report an incident instead.</p>
-                        <Form busy={busy} variant="secondary" button="Reassign handoff hub" submit={f => act('request.reassignHub',{requestId:r.id,hubId:str(f,'hubId'),reason:str(f,'reason'),confirmedNoPhysicalHandoff:f.get('noHandoff')==='on'})}>
-                          <Field label="Replacement approved hub"><Select name="hubId" options={w.pilot!.hubs.filter(h=>h.status==='approved'&&h.id!==r.hubId).map(h=>({id:h.id,label:h.name+' · '+h.zone}))}/></Field>
-                          <Field label="Hub reassignment reason"><Select name="reason" options={opts(['hub-suspended','hub-unsafe','recipient-access','other'])}/></Field>
-                          <label className="mm-check-row"><input name="noHandoff" type="checkbox" required/><span>I checked that no goods physically changed custody.</span></label>
+                        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("Reassign to another approved public hub before handoff")}</summary>
+                        <p className="mm-field-hint">{t("If goods physically changed custody, report an incident instead.")}</p>
+                        <Form busy={busy} variant="secondary" button={t("Reassign handoff hub")} submit={f => act('request.reassignHub',{requestId:r.id,hubId:str(f,'hubId'),reason:str(f,'reason'),confirmedNoPhysicalHandoff:f.get('noHandoff')==='on'})}>
+                          <Field label={t("Replacement approved hub")}><Select name="hubId" options={w.pilot!.hubs.filter(h=>h.status==='approved'&&h.id!==r.hubId).map(h=>({id:h.id,label:h.name+' · '+h.zone}))}/></Field>
+                          <Field label={t("Hub reassignment reason")}><Select name="reason" options={opts(['hub-suspended','hub-unsafe','recipient-access','other'])}/></Field>
+                          <label className="mm-check-row"><input name="noHandoff" type="checkbox" required/><span>{t("I checked that no goods physically changed custody.")}</span></label>
                         </Form>
                       </details>
                     )}
@@ -1185,7 +1144,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       <div className="mm-item-divider">
                         <Form
                           busy={busy}
-                          button="Dispatch rider"
+                          button={t("Dispatch rider")}
                           submit={(f) =>
                             act('mission.dispatch', {
                               requestId: r.id,
@@ -1195,10 +1154,10 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                           }
                         >
                           <div className="mm-form-grid">
-                            <Field label="Assigned rider">
+                            <Field label={t("Assigned rider")}>
                               <Select name="riderId" options={eligibleRiders.map((x) => ({ id: x.id, label: x.name }))} />
                             </Field>
-                            <Field label="Agreed delivery quote (PKR; not payment)">
+                            <Field label={t("Agreed delivery quote (PKR; not payment)")}>
                               <Input name="deliveryFeePkr" type="number" min={0} max={100000} defaultValue={0} />
                             </Field>
                           </div>
@@ -1225,35 +1184,37 @@ function useResponseClock(){
 }
 function responseOverdue(offer:net.ResponseOffer,now:number){return offer.responseStatus==='overdue'||(!!offer.respondBy&&Date.parse(offer.respondBy)<=now)}
 function ResponseDeadline({offer,now}:{offer:net.ResponseOffer;now:number}){
- if(offer.expiredAt||offer.offerExpiredAt)return <p className="mm-field-hint">Response window expired. Coordinator review available.</p>;
+  useLocale();
+ if(offer.expiredAt||offer.offerExpiredAt)return <p className="mm-field-hint">{t("Response window expired. Coordinator review available.")}</p>;
  if(offer.responseStatus==='closed')return null;
- if(!offer.respondBy)return <p className="mm-field-hint">Legacy offer: no recorded response deadline. Coordinator review required.</p>;
+ if(!offer.respondBy)return <p className="mm-field-hint">{t("Legacy offer: no recorded response deadline. Coordinator review required.")}</p>;
  const seconds=Math.max(0,Math.ceil((Date.parse(offer.respondBy)-now)/1000));
- return <p className="mm-field-hint"><strong>{responseOverdue(offer,now)?'Response overdue':Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s remaining'}</strong> · Respond by {formatDate(offer.respondBy)}. {responseOverdue(offer,now)?'Do not accept; contact the coordinator.':''}</p>;
+ return <p className="mm-field-hint"><strong>{responseOverdue(offer,now)?t("Response overdue"):Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s remaining'}</strong>{t("· Respond by")+" "}{formatDate(offer.respondBy)}. {responseOverdue(offer,now)?t("Do not accept; contact the coordinator."):''}</p>;
 }
 /* Allocations / Reservations */
 export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const now=useResponseClock();
   return (
     <div className="mm-stack">
-    {w.member.role==='admin'&&w.requestPolicy&&<Card title="Recipient request limits" subtitle="Changes apply to new requests and approvals. Existing accepted commitments are not automatically released.">
-      <Form busy={busy} button="Save request limits" submit={f=>act('request.policy.configure',{activeRequests:num(f,'activeRequests'),outstandingUnitsPerCategory:num(f,'outstandingUnitsPerCategory')})}>
-        <div className="mm-form-grid"><Field label="Active requests per account"><Input name="activeRequests" type="number" min={1} max={20} defaultValue={w.requestPolicy.activeRequests} required/></Field><Field label="Outstanding units per category"><Input name="outstandingUnitsPerCategory" type="number" min={1} max={1000} defaultValue={w.requestPolicy.outstandingUnitsPerCategory} required/></Field></div>
+    {w.member.role==='admin'&&w.requestPolicy&&<Card title={t("Recipient request limits")} subtitle={t("Changes apply to new requests and approvals. Existing accepted commitments are not automatically released.")}>
+      <Form busy={busy} button={t("Save request limits")} submit={f=>act('request.policy.configure',{activeRequests:num(f,'activeRequests'),outstandingUnitsPerCategory:num(f,'outstandingUnitsPerCategory')})}>
+        <div className="mm-form-grid"><Field label={t("Active requests per account")}><Input name="activeRequests" type="number" min={1} max={20} defaultValue={w.requestPolicy.activeRequests} required/></Field><Field label={t("Outstanding units per category")}><Input name="outstandingUnitsPerCategory" type="number" min={1} max={1000} defaultValue={w.requestPolicy.outstandingUnitsPerCategory} required/></Field></div>
       </Form>
     </Card>}
-    {w.member.role==='admin'&&w.slaPolicy&&<Card title="Response policy" subtitle="New offers use these windows. Existing deadlines never change silently; review legacy offers manually.">
-      <Form key={w.slaPolicy.providerMinutes+'-'+w.slaPolicy.riderMinutes} busy={busy} button="Save response windows" submit={f=>act('sla.configure',{providerMinutes:num(f,'providerMinutes'),riderMinutes:num(f,'riderMinutes')})}>
-        <div className="mm-form-grid"><Field label="Provider response (minutes)"><Input name="providerMinutes" type="number" min={5} max={1440} defaultValue={w.slaPolicy.providerMinutes} required/></Field><Field label="Rider response (minutes)"><Input name="riderMinutes" type="number" min={2} max={120} defaultValue={w.slaPolicy.riderMinutes} required/></Field></div>
+    {w.member.role==='admin'&&w.slaPolicy&&<Card title={t("Response policy")} subtitle={t("New offers use these windows. Existing deadlines never change silently; review legacy offers manually.")}>
+      <Form key={w.slaPolicy.providerMinutes+'-'+w.slaPolicy.riderMinutes} busy={busy} button={t("Save response windows")} submit={f=>act('sla.configure',{providerMinutes:num(f,'providerMinutes'),riderMinutes:num(f,'riderMinutes')})}>
+        <div className="mm-form-grid"><Field label={t("Provider response (minutes)")}><Input name="providerMinutes" type="number" min={5} max={1440} defaultValue={w.slaPolicy.providerMinutes} required/></Field><Field label={t("Rider response (minutes)")}><Input name="riderMinutes" type="number" min={2} max={120} defaultValue={w.slaPolicy.riderMinutes} required/></Field></div>
       </Form>
-      <Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>Process overdue offers</Button>
-      <p className="mm-field-hint">Only unaccepted, pre-custody offers are eligible. Accepted stock and sponsor pledges stay protected.</p>
+      <Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>{t("Process overdue offers")}</Button>
+      <p className="mm-field-hint">{t("Only unaccepted, pre-custody offers are eligible. Accepted stock and sponsor pledges stay protected.")}</p>
     </Card>}
     <Card
-      title="Stock reservations"
-      subtitle="Declining releases reserved stock and triggers deterministic fallback matching across eligible providers."
+      title={t("Stock reservations")}
+      subtitle={t("Declining releases reserved stock and triggers deterministic fallback matching across eligible providers.")}
     >
       {w.allocations.length === 0 ? (
-        <EmptyState>No stock reservations yet.</EmptyState>
+        <EmptyState>{t("No stock reservations yet.")}</EmptyState>
       ) : (
         w.allocations.map((a) => (
           <article className="mm-item-panel" key={a.id}>
@@ -1263,8 +1224,8 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                 {a.qty} {a.category}
               </strong>
               <p className="mm-record-meta">
-                {w.providers.find((p) => p.id === a.providerId)?.name || 'Assigned provider'} ·{' '}
-                {w.requests.find((r) => r.id === a.requestId)?.zone || 'Allocated request'}
+                {w.providers.find((p) => p.id === a.providerId)?.name || t("Assigned provider")} ·{' '}
+                {w.requests.find((r) => r.id === a.requestId)?.zone || t("Allocated request")}
               </p>
               {(a.status==='reserved'||a.expiredAt)&&<ResponseDeadline offer={a} now={now}/>}
             </div>
@@ -1276,28 +1237,24 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                     size="sm"
                     disabled={busy||responseOverdue(a,now)}
                     onClick={() => void act('allocation.decide', { allocationId: a.id, accept: true })}
-                  >
-                    Accept
-                  </Button>
+                  >{t("Accept")+" "}</Button>
                   <Button
                     size="sm"
                     variant="danger"
                     disabled={busy||responseOverdue(a,now)}
                     onClick={() => void act('allocation.decide', { allocationId: a.id, accept: false })}
-                  >
-                    Decline
-                  </Button>
+                  >{t("Decline")+" "}</Button>
                 </>
               )}
             </div>
             </div>
             {['admin','provider'].includes(w.member.role) && ['reserved','accepted'].includes(a.status) && (
               <details className="mm-item-divider">
-                <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Release blocked reservation</summary>
-                <p className="mm-field-hint">Only the coordinator can release dispatched reservations. If physical handoff occurred, report an incident instead.</p>
-                <Form busy={busy} button="Release for rematching" variant="secondary" submit={f=>act('allocation.release',{allocationId:a.id,reason:str(f,'reason'),confirmedNoPhysicalHandoff:f.get('noHandoff')==='on'})}>
-                  <Field label="Release reason"><Select name="reason" options={opts(['stock-shortage','stock-unsafe','provider-unavailable','provider-verification','reassign-provider','other'])}/></Field>
-                  <label className="mm-check-row"><input name="noHandoff" type="checkbox" required/><span>I checked that no goods physically changed custody.</span></label>
+                <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("Release blocked reservation")}</summary>
+                <p className="mm-field-hint">{t("Only the coordinator can release dispatched reservations. If physical handoff occurred, report an incident instead.")}</p>
+                <Form busy={busy} button={t("Release for rematching")} variant="secondary" submit={f=>act('allocation.release',{allocationId:a.id,reason:str(f,'reason'),confirmedNoPhysicalHandoff:f.get('noHandoff')==='on'})}>
+                  <Field label={t("Release reason")}><Select name="reason" options={opts(['stock-shortage','stock-unsafe','provider-unavailable','provider-verification','reassign-provider','other'])}/></Field>
+                  <label className="mm-check-row"><input name="noHandoff" type="checkbox" required/><span>{t("I checked that no goods physically changed custody.")}</span></label>
                 </Form>
               </details>
             )}
@@ -1311,6 +1268,7 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
 
 /* Delivery Missions (Rider-optimized large targets) */
 export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const isRider = w.member.role === 'rider';
   const now=useResponseClock();
   const self = w.riders.find(r=>r.id===w.member.entityId);
@@ -1318,16 +1276,16 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
 
   return (
     <div className="mm-stack">
-    {isRider && self && <Card title="Rider availability" subtitle="Off duty prevents new offers and acceptance, not an existing accepted mission. Report an incident or contact the coordinator if you cannot safely continue.">
-      <div className="mm-actions"><StatusBadge value={self.available===false?'off-duty':'available'}/><Button variant="secondary" disabled={busy||self.active===false} onClick={()=>void act('rider.availability',{available:self.available===false})}>{self.available===false?'Mark available':'Go off duty'}</Button></div>
+    {isRider && self && <Card title={t("Rider availability")} subtitle={t("Off duty prevents new offers and acceptance, not an existing accepted mission. Report an incident or contact the coordinator if you cannot safely continue.")}>
+      <div className="mm-actions"><StatusBadge value={self.available===false?'off-duty':'available'}/><Button variant="secondary" disabled={busy||self.active===false} onClick={()=>void act('rider.availability',{available:self.available===false})}>{self.available===false?t("Mark available"):t("Go off duty")}</Button></div>
     </Card>}
     <Card
-      title="Delivery missions"
-      subtitle="Newly dispatched missions require all provider handoff attestations before pickup. Delivery quotes are not payments."
+      title={t("Delivery missions")}
+      subtitle={t("Newly dispatched missions require all provider handoff attestations before pickup. Delivery quotes are not payments.")}
     >
-      {w.member.role==='admin'&&<Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>Process overdue offers</Button>}
+      {w.member.role==='admin'&&<Button variant="secondary" disabled={busy} onClick={()=>void act('sla.sweep',{})}>{t("Process overdue offers")}</Button>}
       {w.missions.length === 0 ? (
-        <EmptyState icon={<Truck size={26} aria-hidden="true" />}>No authorized delivery missions.</EmptyState>
+        <EmptyState icon={<Truck size={26} aria-hidden="true" />}>{t("No authorized delivery missions.")}</EmptyState>
       ) : (
         <div className="mm-stack">
           {w.missions.map((m) => {
@@ -1337,11 +1295,10 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <div>
                     <strong style={{ fontSize: '1.05rem' }}>
-                      {r ? `${m.quantity??w.allocations.filter(a=>m.allocationIds.includes(a.id)).reduce((n,a)=>n+a.qty,0)} ${r.category} · ${r.zone}` : 'Delivery mission'}
+                      {r ? `${m.quantity??w.allocations.filter(a=>m.allocationIds.includes(a.id)).reduce((n,a)=>n+a.qty,0)} ${r.category} · ${r.zone}` : t("Delivery mission")}
                     </strong>
                     <p className="mm-record-meta" style={{ marginTop: '0.15rem' }}>
-                      {r?.publicHub || 'Assigned public handoff'} · {formatMoney(m.deliveryFeePkr || 0)} fee quote
-                    </p>
+                      {r?.publicHub || t("Assigned public handoff")} · {formatMoney(m.deliveryFeePkr || 0)}{t("fee quote")+" "}</p>
                   </div>
                   <StatusBadge value={m.status} />
                 </div>
@@ -1349,7 +1306,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                 {(m.status==='offered'||m.offerExpiredAt)&&<ResponseDeadline offer={m} now={now}/>}
                 {m.scheduledPickupAt && (
                   <p className="mm-field-hint" style={{ margin: 0 }}>
-                    {m.pickupScheduleEnforced?'Pickup not before':'Legacy advisory pickup time'}: {formatDate(m.scheduledPickupAt)}
+                    {m.pickupScheduleEnforced?t("Pickup not before"):t("Legacy advisory pickup time")}: {formatDate(m.scheduledPickupAt)}
                   </p>
                 )}
 
@@ -1358,9 +1315,8 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                     .map((id) => w.allocations.find((a) => a.id === id))
                     .filter((a): a is net.Allocation => !!a)
                     .map((a) => (
-                      <p className="mm-field-hint" key={a.id} style={{ margin: 0 }}>
-                        Collect {a.qty} {a.category} from{' '}
-                        <strong>{w.providers.find((p) => p.id === a.providerId)?.name || 'Assigned provider'}</strong>
+                      <p className="mm-field-hint" key={a.id} style={{ margin: 0 }}>{t("Collect")+" "}{a.qty} {a.category}{t("from")}{' '}
+                        <strong>{w.providers.find((p) => p.id === a.providerId)?.name || t("Assigned provider")}</strong>
                       </p>
                     ))}
                 </div>
@@ -1369,8 +1325,8 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                   {w.member.role === 'admin' && ['offered', 'accepted','awaiting-reassignment'].includes(m.status) && (
                     <ConfirmDialog
                       size="sm"
-                      label="Cancel mission"
-                      body="Confirm no goods physically changed custody. If there was an actual handoff, report an incident instead."
+                      label={t("Cancel mission")}
+                      body={t("Confirm no goods physically changed custody. If there was an actual handoff, report an incident instead.")}
                       busy={busy}
                       onConfirm={() => void act('mission.cancel', { missionId: m.id, confirmedNoPhysicalHandoff:true })}
                     />
@@ -1381,9 +1337,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       full
                       disabled={busy||self?.available===false||m.incidentStatus==='open'||responseOverdue(m,now)}
                       onClick={() => void act('mission.accept', { missionId: m.id })}
-                    >
-                      Accept mission
-                    </Button>
+                    >{t("Accept mission")+" "}</Button>
                   )}
                   {isRider && m.status === 'accepted' && m.incidentStatus !== 'open' && (
                     <Button
@@ -1391,9 +1345,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       full
                       disabled={busy||(m.pickupScheduleEnforced===true&&!!m.scheduledPickupAt&&Date.parse(m.scheduledPickupAt)>Date.now())||(m.handoffRequired===true&&!(w as net.Workspace&{tracking?:{missions:{id:string;confirmedHandoffs:number;totalHandoffs:number}[]}}).tracking?.missions.some(t=>t.id===m.id&&t.totalHandoffs>0&&t.confirmedHandoffs===t.totalHandoffs))}
                       onClick={() => void act('mission.pickup', { missionId: m.id })}
-                    >
-                      Confirm aggregate pickup after provider handoffs
-                    </Button>
+                    >{t("Confirm aggregate pickup after provider handoffs")+" "}</Button>
                   )}
                   {m.canIssueCode && (
                     <Button
@@ -1409,24 +1361,22 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                         }
                       }}
                     >
-                      <KeyRound size={17} aria-hidden="true" />
-                      Issue full-receipt code
-                    </Button>
+                      <KeyRound size={17} aria-hidden="true" />{t("Issue full-receipt code")+" "}</Button>
                   )}
                 </div>
 
                 {isRider && m.status==='offered' && m.incidentStatus!=='open' && (
                   <div className="mm-item-divider">
-                    <Form busy={busy} button="Decline offer" variant="secondary" submit={f=>window.confirm('Confirm you did not physically receive any goods. The coordinator can reassign this offer; stock and pledges stay attached.')?act('mission.decline',{missionId:m.id,reason:str(f,'reason'),confirmedNoPhysicalHandoff:true}):Promise.resolve(false)}>
-                      <Field label="Reason"><Select name="reason" options={opts(['unavailable','schedule-conflict','other'])}/></Field>
+                    <Form busy={busy} button={t("Decline offer")} variant="secondary" submit={f=>window.confirm('Confirm you did not physically receive any goods. The coordinator can reassign this offer; stock and pledges stay attached.')?act('mission.decline',{missionId:m.id,reason:str(f,'reason'),confirmedNoPhysicalHandoff:true}):Promise.resolve(false)}>
+                      <Field label={t("Reason")}><Select name="reason" options={opts(['unavailable','schedule-conflict','other'])}/></Field>
                     </Form>
                   </div>
                 )}
                 {w.member.role==='admin' && ['offered','accepted','awaiting-reassignment'].includes(m.status) && m.incidentStatus!=='open' && eligible.filter(r=>r.id!==m.riderId).length>0 && (
                   <div className="mm-item-divider">
-                    <Form busy={busy} button="Reassign rider" variant="secondary" submit={f=>window.confirm('Confirm no goods physically changed custody. The same mission, stock and sponsor pledges remain; prior rider access ends.')?act('mission.reassign',{missionId:m.id,riderId:str(f,'riderId'),reason:str(f,'reason'),confirmedNoPhysicalHandoff:true}):Promise.resolve(false)}>
-                      <Field label="Available rider"><Select name="riderId" options={eligible.filter(r=>r.id!==m.riderId).map(r=>({id:r.id,label:r.name}))}/></Field>
-                      <Field label="Reassignment reason"><Select name="reason" options={opts(['rider-declined','rider-unavailable','schedule-conflict','other'])}/></Field>
+                    <Form busy={busy} button={t("Reassign rider")} variant="secondary" submit={f=>window.confirm('Confirm no goods physically changed custody. The same mission, stock and sponsor pledges remain; prior rider access ends.')?act('mission.reassign',{missionId:m.id,riderId:str(f,'riderId'),reason:str(f,'reason'),confirmedNoPhysicalHandoff:true}):Promise.resolve(false)}>
+                      <Field label={t("Available rider")}><Select name="riderId" options={eligible.filter(r=>r.id!==m.riderId).map(r=>({id:r.id,label:r.name}))}/></Field>
+                      <Field label={t("Reassignment reason")}><Select name="reason" options={opts(['rider-declined','rider-unavailable','schedule-conflict','other'])}/></Field>
                     </Form>
                   </div>
                 )}
@@ -1435,7 +1385,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                     <Form
                       busy={busy}
                       variant="secondary"
-                      button="Reschedule pickup"
+                      button={t("Reschedule pickup")}
                       submit={(f) =>
                         window.confirm('Confirm no goods physically changed custody. Normal pickup is blocked before the selected time.')?act('mission.reschedule', {
                           missionId: m.id,
@@ -1443,7 +1393,7 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                         }):Promise.resolve(false)
                       }
                     >
-                      <Field label="New pickup time">
+                      <Field label={t("New pickup time")}>
                         <Input name="pickupAt" type="datetime-local" required />
                       </Field>
                     </Form>
@@ -1455,15 +1405,15 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                     <Form
                       busy={busy}
                       full
-                      button="Verify receipt code"
+                      button={t("Verify receipt code")}
                       submit={(f) => act('delivery.verify', { missionId: m.id, code: str(f, 'code') })}
                     >
                       <p className="mm-field-hint" style={{ margin: 0 }}>
                         {m.receiptPending
-                          ? 'Recipient has issued a receipt code.'
-                          : 'Ask the recipient to generate a 6-digit receipt code after handoff.'}
+                          ? t("Recipient has issued a receipt code.")
+                          : t("Ask the recipient to generate a 6-digit receipt code after handoff.")}
                       </p>
-                      <Field label="Six-digit recipient code">
+                      <Field label={t("Six-digit recipient code")}>
                         <Input
                           name="code"
                           pattern="[0-9]{6}"
@@ -1490,15 +1440,16 @@ export function MissionsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
 
 /* Sponsorship */
 export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const openOptions = w.sponsorshipOptions.filter((m) => m.deliveryFeePkr > m.pledgedPkr);
   return (
     <div className="mm-split">
       <Card
-        title="Open delivery quotes"
-        subtitle="Voluntary unpaid commitments only. No funds are collected or processed through MadadMesh."
+        title={t("Open delivery quotes")}
+        subtitle={t("Voluntary unpaid commitments only. No funds are collected or processed through MadadMesh.")}
       >
         {openOptions.length === 0 ? (
-          <EmptyState>No open delivery quotes requiring a pledge.</EmptyState>
+          <EmptyState>{t("No open delivery quotes requiring a pledge.")}</EmptyState>
         ) : (
           <div className="mm-stack">
             {openOptions.map((m) => (
@@ -1507,12 +1458,11 @@ export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                   {m.quantity} {m.category} · {m.zone}
                 </strong>
                 <p className="mm-field-hint mono" style={{ margin: 0 }}>
-                  {formatMoney(m.deliveryFeePkr)} quote · {formatMoney(m.pledgedPkr)} pledged
-                </p>
+                  {formatMoney(m.deliveryFeePkr)}{t("quote ·")+" "}{formatMoney(m.pledgedPkr)}{t("pledged")+" "}</p>
                 <ProgressBar value={m.pledgedPkr} max={m.deliveryFeePkr} />
                 <Form
                   busy={busy}
-                  button="Record unpaid pledge"
+                  button={t("Record unpaid pledge")}
                   submit={(f) =>
                     act('sponsor.pledge', {
                       missionId: m.missionId,
@@ -1520,7 +1470,7 @@ export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act;
                     })
                   }
                 >
-                  <Field label="Pledge amount (PKR)">
+                  <Field label={t("Pledge amount (PKR)")}>
                     <Input
                       name="amountPkr"
                       type="number"
@@ -1536,23 +1486,23 @@ export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act;
         )}
       </Card>
 
-      <Card title="My pledge history" subtitle="Unpaid commitments recorded in this workspace.">
+      <Card title={t("My pledge history")} subtitle={t("Unpaid commitments recorded in this workspace.")}>
         {w.pledges.length === 0 ? (
-          <EmptyState>No pledges recorded yet.</EmptyState>
+          <EmptyState>{t("No pledges recorded yet.")}</EmptyState>
         ) : (
           w.pledges.map((p) => (
             <article className="mm-record" key={p.id}>
               <div className="mm-record-main">
                 <strong className="mono">{formatMoney(p.amountPkr)}</strong>
-                <p className="mm-record-meta">Commitment only · not a payment{p.disposition==="partial-receipt-review"?" · Partial receipt; coordinator review required":""}</p>
+                <p className="mm-record-meta">{t("Commitment only · not a payment")}{p.disposition==="partial-receipt-review"?t(" · Partial receipt; coordinator review required"):""}</p>
               </div>
               <div className="mm-actions">
                 <StatusBadge value={p.status} />
                 {p.status === 'pledged' && (
                   <ConfirmDialog
                     size="sm"
-                    label="Cancel pledge"
-                    body="Withdraw this commitment before delivery completes?"
+                    label={t("Cancel pledge")}
+                    body={t("Withdraw this commitment before delivery completes?")}
                     busy={busy}
                     onConfirm={() => void act('sponsor.cancelPledge', { pledgeId: p.id })}
                   />
@@ -1568,6 +1518,7 @@ export function SponsorshipPanel({ w, act, busy }: { w: net.Workspace; act: Act;
 
 /* Activity Ledger */
 export function ActivityPanel({ w }: { w: net.Workspace }) {
+  useLocale();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 15;
@@ -1586,7 +1537,7 @@ export function ActivityPanel({ w }: { w: net.Workspace }) {
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <Card title="Activity ledger" subtitle="Immutable server-recorded workspace transaction history.">
+    <Card title={t("Activity ledger")} subtitle={t("Immutable server-recorded workspace transaction history.")}>
       {w.events.length > 0 && (
         <SearchField
           value={query}
@@ -1594,11 +1545,11 @@ export function ActivityPanel({ w }: { w: net.Workspace }) {
             setQuery(v);
             setPage(1);
           }}
-          placeholder="Filter by action, role, or reference…"
+          placeholder={t("Filter by action, role, or reference…")}
         />
       )}
       {filtered.length === 0 ? (
-        <EmptyState icon={<Activity size={24} aria-hidden="true" />}>No activity recorded yet.</EmptyState>
+        <EmptyState icon={<Activity size={24} aria-hidden="true" />}>{t("No activity recorded yet.")}</EmptyState>
       ) : (
         <>
           {paged.map((e) => (
@@ -1621,15 +1572,14 @@ export function ActivityPanel({ w }: { w: net.Workspace }) {
 
 /* Guest Contribution Intentions Inbox (Admin) */
 export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   return (
     <Card
-      title="Guest contribution intentions"
-      subtitle="Recorded unpaid intentions—never money received. Optional contacts are cleared when closed and pruned after 30 days."
+      title={t("Guest contribution intentions")}
+      subtitle={t("Recorded unpaid intentions—never money received. Optional contacts are cleared when closed and pruned after 30 days.")}
     >
       {!w.donationIntents?.length ? (
-        <EmptyState>
-          No guest contribution intentions yet. Open public registration in Participants to receive them.
-        </EmptyState>
+        <EmptyState>{t("No guest contribution intentions yet. Open public registration in Participants to receive them.")+" "}</EmptyState>
       ) : (
         <div className="mm-stack">
           {w.donationIntents.map((d) => (
@@ -1640,7 +1590,7 @@ export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: A
                     {formatMoney(d.amountPkr)}
                   </strong>
                   <p className="mm-record-meta">
-                    {formatDate(d.createdAt)} · Ref {d.id.slice(0, 8)}
+                    {formatDate(d.createdAt)}{t("· Ref")+" "}{d.id.slice(0, 8)}
                   </p>
                 </div>
                 <StatusBadge value={d.status} />
@@ -1655,7 +1605,7 @@ export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: A
               </div>
 
               <p className="mm-field-hint" style={{ margin: 0 }}>
-                {d.contact ? `Consented contact: ${d.contact}` : 'Anonymous intention (no contact provided).'}
+                {d.contact ? tm("Consented contact: {0}",[d.contact]) : t("Anonymous intention (no contact provided).")}
               </p>
 
               <div className="mm-actions">
@@ -1664,15 +1614,13 @@ export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: A
                     size="sm"
                     disabled={busy}
                     onClick={() => void act('donation.review', { id: d.id, status: 'acknowledged' })}
-                  >
-                    Acknowledge intention
-                  </Button>
+                  >{t("Acknowledge intention")+" "}</Button>
                 )}
                 {d.status !== 'closed' && (
                   <ConfirmDialog
                     size="sm"
-                    label="Close intention"
-                    body="Close this intention and permanently clear any contact email? This never marks funds received."
+                    label={t("Close intention")}
+                    body={t("Close this intention and permanently clear any contact email? This never marks funds received.")}
                     busy={busy}
                     onConfirm={() => void act('donation.review', { id: d.id, status: 'closed' })}
                   />
@@ -1688,6 +1636,7 @@ export function DonationsInboxPanel({ w, act, busy }: { w: net.Workspace; act: A
 
 /* Application Decision Mail Outbox (Admin) */
 export function ApprovalMailPanel({ w, act, busy }: { w: net.Workspace; act: Act; busy: boolean }) {
+  useLocale();
   const notifications =
     (
       w as net.Workspace & {
@@ -1706,11 +1655,11 @@ export function ApprovalMailPanel({ w, act, busy }: { w: net.Workspace; act: Act
 
   return (
     <Card
-      title="Application decision emails"
-      subtitle="Access decisions are saved independently of email. Provider acceptance is not proof of inbox delivery. An uncertain attempt may already have delivered."
+      title={t("Application decision emails")}
+      subtitle={t("Access decisions are saved independently of email. Provider acceptance is not proof of inbox delivery. An uncertain attempt may already have delivered.")}
     >
       {!notifications.length ? (
-        <EmptyState>No decision emails queued yet.</EmptyState>
+        <EmptyState>{t("No decision emails queued yet.")}</EmptyState>
       ) : (
         notifications.map((n) => (
           <article className="mm-record" key={n.id}>
@@ -1719,9 +1668,7 @@ export function ApprovalMailPanel({ w, act, busy }: { w: net.Workspace; act: Act
                 {formatTitle(n.role)} · {formatTitle(n.decision)}
               </strong>
               <p className="mm-record-meta">
-                {n.status === 'sent' ? 'Accepted by mail provider' : n.status === 'uncertain' ? 'Delivery outcome uncertain — check provider records' : n.status === 'deferred' ? 'Deferred due to notification backlog' : formatTitle(n.status)} · {n.attempts}{' '}
-                attempt(s)
-              </p>
+                {n.status === 'sent' ? t("Accepted by mail provider") : n.status === 'uncertain' ? t("Delivery outcome uncertain — check provider records") : n.status === 'deferred' ? t("Deferred due to notification backlog") : formatTitle(n.status)} · {n.attempts}{' '}{t("attempt(s)")+" "}</p>
             </div>
             <div className="mm-actions">
               <StatusBadge value={n.status} />
@@ -1731,17 +1678,15 @@ export function ApprovalMailPanel({ w, act, busy }: { w: net.Workspace; act: Act
                   variant="secondary"
                   disabled={busy || n.attempts >= 5 || !!n.nextAttemptAt && Date.parse(n.nextAttemptAt) > Date.now()}
                   onClick={() => void act('onboarding.notification.retry', { notificationId: n.id })}
-                >
-                  Retry notice
-                </Button>
+                >{t("Retry notice")+" "}</Button>
               )}
               {n.status === 'uncertain' && n.attempts < 5 && (
                 <ConfirmDialog
-                  label="Review and retry"
+                  label={t("Review and retry")}
                   variant="secondary"
                   size="sm"
-                  body="First check the transactional provider records. If delivery cannot be confirmed, retrying may send a duplicate email; the provider deduplication period is limited. Continue only if you accept this risk."
-                  confirmLabel="Accept risk and retry"
+                  body={t("First check the transactional provider records. If delivery cannot be confirmed, retrying may send a duplicate email; the provider deduplication period is limited. Continue only if you accept this risk.")}
+                  confirmLabel={t("Accept risk and retry")}
                   cancelLabel="Cancel"
                   busy={busy || !!n.nextAttemptAt && Date.parse(n.nextAttemptAt) > Date.now()}
                   onConfirm={() => void act('onboarding.notification.retry', { notificationId: n.id, confirmDuplicateRisk: true })}

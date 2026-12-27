@@ -1,5 +1,5 @@
+import {t,useLocale,tm} from "../i18n/index";
 import { useState, type ReactNode, type FormEvent, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertCircle,
   AlertTriangle,
@@ -12,12 +12,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
+
 
 /* Custom geometric architectural brand mark for MadadMesh
  * Represents interconnected community aid nodes within a steady frame.
  */
 export function BrandMark({ size = 36, dark = false }: { size?: number; dark?: boolean }) {
+  useLocale();
   const bg = dark ? '#162a3d' : '#0f1f2e';
   const stroke = dark ? '#8ec9bf' : '#8ec9bf';
   const accent = '#e4b56a';
@@ -48,13 +49,13 @@ export function BrandMark({ size = 36, dark = false }: { size?: number; dark?: b
 
 /* Formatters */
 export const formatTitle = (s: string) =>
-  s.replace(/(^|\s|[-._])\w/g, (m) => m.replace(/[-._]/, ' ').toUpperCase());
+  t(s.replace(/(^|\s|[-._])\w/g, (m) => m.replace(/[-._]/, ' ').toUpperCase()));
 
 export const formatDate = (s?: string | null) =>
-  s ? new Date(s).toLocaleString() : 'Not specified';
+  s ? new Date(s).toLocaleString(document.documentElement.lang==='ur'?'ur-PK':undefined) : t('Not specified');
 
 export const formatMoney = (n: number) =>
-  new Intl.NumberFormat('en-PK', {
+  new Intl.NumberFormat(document.documentElement.lang==='ur'?'ur-PK':'en-PK', {
     style: 'currency',
     currency: 'PKR',
     maximumFractionDigits: 0,
@@ -92,6 +93,7 @@ export function Button({
   className?: string;
   'aria-label'?: string;
 }) {
+  useLocale();
   const classes = [
     'mm-btn',
     `mm-btn--${variant}`,
@@ -107,9 +109,9 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      aria-label={ariaLabel}
+      aria-label={t(ariaLabel)}
     >
-      {children}
+      {t(children)}
     </button>
   );
 }
@@ -131,6 +133,7 @@ export function IconButton({
   expanded?: boolean;
   controls?: string;
 }) {
+  useLocale();
   return (
     <button
       type="button"
@@ -140,10 +143,10 @@ export function IconButton({
       className={`mm-icon-btn ${className}`.trim()}
       onClick={onClick}
       disabled={disabled}
-      aria-label={label}
-      title={label}
+      aria-label={t(label)}
+      title={t(label)}
     >
-      {children}
+      {t(children)}
     </button>
   );
 }
@@ -181,6 +184,7 @@ export function StatusBadge({
   label?: string;
   tone?: BadgeTone;
 }) {
+  useLocale();
   const resolved = tone || resolveBadgeTone(value);
   const Icon =
     resolved === 'good'
@@ -195,7 +199,7 @@ export function StatusBadge({
   return (
     <span className={`mm-badge mm-badge--${resolved}`}>
       <Icon size={12} aria-hidden="true" />
-      <span>{label || formatTitle(value)}</span>
+      <span>{t(label || formatTitle(value))}</span>
     </span>
   );
 }
@@ -222,6 +226,7 @@ export function Card({
   className?: string;
   id?: string;
 }) {
+  useLocale();
   return (
     <section
       id={id}
@@ -230,19 +235,19 @@ export function Card({
       {(title || subtitle || action || kicker) && (
         <header className="mm-card-head">
           <div className="mm-card-head-text">
-            {kicker && <p className="mm-card-kicker">{kicker}</p>}
+            {kicker && <p className="mm-card-kicker">{t(kicker)}</p>}
             {title && (
               <h2 className="mm-card-title">
                 {icon}
-                <span>{title}</span>
+                <span>{t(title)}</span>
               </h2>
             )}
-            {subtitle && <p className="mm-card-subtitle">{subtitle}</p>}
+            {subtitle && <p className="mm-card-subtitle">{t(subtitle)}</p>}
           </div>
           {action && <div className="mm-card-action">{action}</div>}
         </header>
       )}
-      <div className="mm-card-body">{children}</div>
+      <div className="mm-card-body">{t(children)}</div>
     </section>
   );
 }
@@ -258,12 +263,13 @@ export function PageHeader({
   subtitle?: string;
   action?: ReactNode;
 }) {
+  useLocale();
   return (
     <div className="mm-page-header">
       <div>
-        {kicker && <p className="mm-page-kicker">{kicker}</p>}
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
+        {kicker && <p className="mm-page-kicker">{t(kicker)}</p>}
+        <h1>{t(title)}</h1>
+        {subtitle && <p>{t(subtitle)}</p>}
       </div>
       {action && <div className="mm-actions">{action}</div>}
     </div>
@@ -271,8 +277,9 @@ export function PageHeader({
 }
 
 export function Breadcrumb({ items }: { items: string[] }) {
+  useLocale();
   return (
-    <nav className="mm-breadcrumb" aria-label="Breadcrumb">
+    <nav className="mm-breadcrumb" aria-label={t("Breadcrumb")}>
       {items.map((item, idx) => {
         const last = idx === items.length - 1;
         return (
@@ -304,14 +311,15 @@ export function StatTile({
   icon?: ReactNode;
   alert?: boolean;
 }) {
+  useLocale();
   return (
     <div className={`mm-stat-cell ${alert ? 'mm-stat-cell--alert' : ''}`}>
       <div className="mm-stat-label">
         {icon}
-        <span>{label}</span>
+        <span>{t(label)}</span>
       </div>
       <strong className="mm-stat-value">{value}</strong>
-      {note && <span className="mm-stat-note">{note}</span>}
+      {note && <span className="mm-stat-note">{t(note)}</span>}
     </div>
   );
 }
@@ -328,11 +336,12 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  useLocale();
   return (
     <label className={`mm-field ${className}`.trim()}>
-      <span className="mm-field-label">{label}</span>
-      {children}
-      {hint && <span className="mm-field-hint">{hint}</span>}
+      <span className="mm-field-label">{t(label)}</span>
+      {t(children)}
+      {hint && <span className="mm-field-hint">{t(hint)}</span>}
     </label>
   );
 }
@@ -342,6 +351,7 @@ export function Input({
   autoComplete = 'off',
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
+  useLocale();
   return <input className={`mm-input ${className}`.trim()} autoComplete={autoComplete} {...props} />;
 }
 
@@ -349,6 +359,7 @@ export function Textarea({
   className = '',
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  useLocale();
   return <textarea className={`mm-textarea ${className}`.trim()} {...props} />;
 }
 
@@ -363,6 +374,7 @@ export function Select({
   options: { id: string; label: string }[];
   placeholder?: string;
 }) {
+  useLocale();
   return (
     <select
       name={name}
@@ -391,13 +403,14 @@ export function SearchField({
   placeholder?: string;
   label?: string;
 }) {
+  useLocale();
   return (
     <div className="mm-search">
       <Search size={16} aria-hidden="true" />
       <input
         type="search"
         className="mm-input"
-        aria-label={label}
+        aria-label={t(label)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -421,6 +434,7 @@ export function Form({
   variant?: ButtonVariant;
   full?: boolean;
 }) {
+  useLocale();
   async function handle(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -428,10 +442,10 @@ export function Form({
   }
   return (
     <form className="mm-form" onSubmit={handle}>
-      {children}
+      {t(children)}
       <div>
         <Button type="submit" disabled={busy} variant={variant} full={full}>
-          {button}
+          {t(button)}
         </Button>
       </div>
     </form>
@@ -450,6 +464,7 @@ export function Banner({
   children: ReactNode;
   role?: 'alert' | 'status';
 }) {
+  useLocale();
   const Icon =
     tone === 'good'
       ? CheckCircle2
@@ -462,8 +477,8 @@ export function Banner({
     <div className={`mm-banner mm-banner--${tone}`} role={role}>
       <Icon size={18} aria-hidden="true" />
       <div>
-        {title && <strong>{title}</strong>}
-        <div>{children}</div>
+        {title && <strong>{t(title)}</strong>}
+        <div>{t(children)}</div>
       </div>
     </div>
   );
@@ -480,11 +495,12 @@ export function EmptyState({
   children: ReactNode;
   action?: ReactNode;
 }) {
+  useLocale();
   return (
     <div className="mm-empty">
       {icon || <PackageCheck size={28} aria-hidden="true" />}
-      {title && <strong>{title}</strong>}
-      <p>{children}</p>
+      {title && <strong>{t(title)}</strong>}
+      <p>{t(children)}</p>
       {action && <div style={{ marginTop: '0.35rem' }}>{action}</div>}
     </div>
   );
@@ -501,6 +517,7 @@ export function ProgressBar({
   tone?: 'amber' | 'sage';
   label?: string;
 }) {
+  useLocale();
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div
@@ -509,7 +526,7 @@ export function ProgressBar({
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label={label || `${pct}% complete`}
+      aria-label={label || tm("{0}% complete",[pct])}
     >
       <span style={{ width: `${pct}%` }} />
     </div>
@@ -517,140 +534,8 @@ export function ProgressBar({
 }
 
 export function SkeletonBlock({ height = 24, width = '100%' }: { height?: number; width?: string | number }) {
+  useLocale();
   return <div className="mm-skeleton" style={{ height, width }} aria-hidden="true" />;
-}
-
-/* Confirmation Dialog (Radix UI) */
-export function ConfirmDialog({
-  label,
-  title,
-  body,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Keep record',
-  onConfirm,
-  busy,
-  variant = 'danger',
-  size,
-}: {
-  label: string;
-  title?: string;
-  body: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  onConfirm: () => void;
-  busy: boolean;
-  variant?: ButtonVariant;
-  size?: 'sm' | 'lg';
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <Button variant={variant} size={size} disabled={busy}>
-          {label}
-        </Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="mm-dialog-overlay" />
-        <Dialog.Content className="mm-dialog">
-          <Dialog.Title className="mm-dialog-title">{title || `${label}?`}</Dialog.Title>
-          <Dialog.Description className="mm-dialog-desc">{body}</Dialog.Description>
-          <div className="mm-actions" style={{ justifyContent: 'flex-end' }}>
-            <Dialog.Close asChild>
-              <Button variant="secondary">{cancelLabel}</Button>
-            </Dialog.Close>
-            <Button
-              variant={variant === 'danger' ? 'danger' : 'primary'}
-              onClick={() => {
-                setOpen(false);
-                onConfirm();
-              }}
-            >
-              {confirmLabel}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-/* One-time Secret Dialog (Invitation / Assisted Claim / Receipt OTP) */
-export function SecretDialog({
-  secret,
-  onClose,
-}: {
-  secret: { title: string; value: string; note: string } | null;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog.Root
-      open={!!secret}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="mm-dialog-overlay" />
-        <Dialog.Content className="mm-dialog">
-          <Dialog.Title className="mm-dialog-title">{secret?.title}</Dialog.Title>
-          <Dialog.Description className="mm-dialog-desc">{secret?.note}</Dialog.Description>
-          <code className="mm-secret-code">{secret?.value}</code>
-          <div className="mm-actions" style={{ justifyContent: 'flex-end' }}>
-            <Button
-              onClick={() => {
-                if (!secret) return;
-                void navigator.clipboard
-                  .writeText(secret.value)
-                  .then(() => toast.success('Copied. Share privately.'))
-                  .catch(() => toast.error('Copy the displayed code manually.'));
-              }}
-            >
-              <Copy size={15} />
-              Copy code
-            </Button>
-            <Dialog.Close asChild>
-              <Button variant="secondary">Done</Button>
-            </Dialog.Close>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-/* Accessible Slide-over Drawer */
-export function Drawer({
-  open,
-  onOpenChange,
-  title,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="mm-dialog-overlay" />
-        <Dialog.Content className="mm-drawer">
-          <div className="mm-drawer-head">
-            <Dialog.Title className="mm-dialog-title" style={{ fontSize: '1.25rem' }}>
-              {title}
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton label="Close drawer">
-                <X size={18} />
-              </IconButton>
-            </Dialog.Close>
-          </div>
-          <div className="mm-drawer-body">{children}</div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
 }
 
 /* Client Pagination helper */
@@ -665,19 +550,17 @@ export function Pagination({
   total: number;
   onPage: (page: number) => void;
 }) {
+  useLocale();
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   if (totalPages <= 1) return null;
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(total, page * pageSize);
   return (
     <div className="mm-pagination">
-      <span>
-        Showing {start}–{end} of {total}
+      <span>{t("Showing")+" "}{start}–{end}{t("of")+" "}{total}
       </span>
       <div className="mm-actions">
-        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Previous
-        </Button>
+        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t("Previous")+" "}</Button>
         <span className="mono">
           {page} / {totalPages}
         </span>
@@ -686,9 +569,7 @@ export function Pagination({
           variant="secondary"
           disabled={page >= totalPages}
           onClick={() => onPage(page + 1)}
-        >
-          Next
-        </Button>
+        >{t("Next")+" "}</Button>
       </div>
     </div>
   );

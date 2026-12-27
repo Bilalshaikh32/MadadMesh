@@ -1,3 +1,4 @@
+import {t,useLocale} from "./i18n/index";
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
@@ -96,6 +97,7 @@ export function ApplicationDesk({
   onJoined: (id: string, role: ApplicantRole | 'admin') => void;
   onPending?: (id: string) => void;
 }) {
+  useLocale();
   const [directory, setDirectory] = useState<PublicWorkspace[]>([]);
   const [selected, setSelected] = useState(() => workspaceFromUrl() || rememberedWorkspace());
   const [role, setRole] = useState<ApplicantRole>(roleFromUrl);
@@ -232,14 +234,12 @@ export function ApplicationDesk({
   return (
     <Card
       id="apply"
-      title="Apply for a community role"
+      title={t("Apply for a community role")}
       icon={<UserPlus size={19} aria-hidden="true" />}
-      subtitle="Sign-in verifies your email account. The selected network coordinator independently approves access before you can enter a role panel."
+      subtitle={t("Sign-in verifies your email account. The selected network coordinator independently approves access before you can enter a role panel.")}
     >
       {loading ? (
-        <p className="mm-field-hint" role="status">
-          Discovering participating networks…
-        </p>
+        <p className="mm-field-hint" role="status">{t("Discovering participating networks…")+" "}</p>
       ) : (
         <>
           {directoryError && (
@@ -251,24 +251,21 @@ export function ApplicationDesk({
           {!directory.length && !selected && (
             <EmptyState
               icon={<Globe2 size={26} aria-hidden="true" />}
-              title="No open registration networks currently listed"
-            >
-              A coordinator must enable public applications first. If you already received a private
-              invitation code, use the invited participant panel.
-            </EmptyState>
+              title={t("No open registration networks currently listed")}
+            >{t("A coordinator must enable public applications first. If you already received a private invitation code, use the invited participant panel.")+" "}</EmptyState>
           )}
 
           {(directory.length > 0 || selected) && (
-            <Field label="Community network">
+            <Field label={t("Community network")}>
               <select
                 className="mm-select"
                 value={selected}
                 disabled={busy || checking}
                 onChange={(e) => setSelected(e.target.value)}
               >
-                <option value="">Select a participating network</option>
+                <option value="">{t("Select a participating network")}</option>
                 {selected && !directory.some((w) => w.id === selected) && (
-                  <option value={selected}>Previously selected network ({selected.slice(0, 8)})</option>
+                  <option value={selected}>{t("Previously selected network (")}{selected.slice(0, 8)})</option>
                 )}
                 {directory.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -282,15 +279,12 @@ export function ApplicationDesk({
           {selected && !checking && !status && error && (
             <div>
               <Button size="sm" variant="secondary" onClick={() => void refresh()}>
-                <RefreshCw size={14} /> Retry status check
-              </Button>
+                <RefreshCw size={14} />{t("Retry status check")+" "}</Button>
             </div>
           )}
 
           {checking && !status && (
-            <p className="mm-field-hint" role="status">
-              Checking your application…
-            </p>
+            <p className="mm-field-hint" role="status">{t("Checking your application…")+" "}</p>
           )}
 
           {error && (
@@ -300,24 +294,19 @@ export function ApplicationDesk({
           )}
 
           {status?.memberRole ? (
-            <Banner tone="good" title="Your request is approved" role="status">
+            <Banner tone="good" title={t("Your request is approved")} role="status">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                <span>Open your authorized {status.memberRole} workspace.</span>
-                <Button size="sm" onClick={() => onJoined(selected, status.memberRole!)}>
-                  Open workspace
-                </Button>
+                <span>{t("Open your authorized")+" "}{status.memberRole}{t("workspace.")}</span>
+                <Button size="sm" onClick={() => onJoined(selected, status.memberRole!)}>{t("Open workspace")+" "}</Button>
               </div>
             </Banner>
           ) : application?.status === 'pending' ? (
-            <Banner tone="info" title="Your application is pending review" role="status">
+            <Banner tone="info" title={t("Your application is pending review")} role="status">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
                 <span>
-                  <Clock size={13} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: 4 }} />
-                  We refresh this automatically while open.
-                </span>
+                  <Clock size={13} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: 4 }} />{t("We refresh this automatically while open.")+" "}</span>
                 <Button size="sm" variant="secondary" disabled={checking} onClick={() => void refresh()}>
-                  <RefreshCw size={14} /> Refresh status
-                </Button>
+                  <RefreshCw size={14} />{t("Refresh status")+" "}</Button>
               </div>
             </Banner>
           ) : (
@@ -325,25 +314,18 @@ export function ApplicationDesk({
             selected && (
               <>
                 {application?.status === 'expired' && (
-                  <Banner tone="warn" role="status">
-                    Your previous application expired. Submit a fresh application if public registration is open.
-                  </Banner>
+                  <Banner tone="warn" role="status">{t("Your previous application expired. Submit a fresh application if public registration is open.")+" "}</Banner>
                 )}
                 {application?.status === 'rejected' && (
-                  <Banner tone="warn" role="status">
-                    Your previous request was declined. You may reapply if public registration is open.
-                  </Banner>
+                  <Banner tone="warn" role="status">{t("Your previous request was declined. You may reapply if public registration is open.")+" "}</Banner>
                 )}
                 {application?.status === 'approved' && (
-                  <Banner tone="info">
-                    Your previous application was approved, but membership is no longer active. Contact the
-                    coordinator or apply again.
-                  </Banner>
+                  <Banner tone="info">{t("Your previous application was approved, but membership is no longer active. Contact the coordinator or apply again.")+" "}</Banner>
                 )}
 
                 {status.registrationOpen ? (
                   <form className="mm-form" onSubmit={submit}>
-                    <Field label="Apply as">
+                    <Field label={t("Apply as")}>
                       <select
                         name="role"
                         className="mm-select"
@@ -354,55 +336,47 @@ export function ApplicationDesk({
                       >
                         {roles.map((r) => (
                           <option key={r} value={r}>
-                            {roleLabels[r]}
+                            {t(roleLabels[r])}
                           </option>
                         ))}
                       </select>
                     </Field>
 
-                    <Banner tone="info" title="What this role does">
-                      {roleDescriptions[role]}
+                    <Banner tone="info" title={t("What this role does")}>
+                      {t(roleDescriptions[role])}
                     </Banner>
 
-                    <Field label={role === 'provider' ? 'Organization display name' : 'Public display name'}>
+                    <Field label={role === 'provider' ? t("Organization display name") : t("Public display name")}>
                       <Input
                         name="displayName"
                         required
                         maxLength={80}
-                        placeholder={role === 'provider' ? 'Organization name' : 'Your preferred display name'}
+                        placeholder={role === 'provider' ? t("Organization name") : t("Your preferred display name")}
                       />
                     </Field>
 
-                    <Field label="Neighborhood">
+                    <Field label={t("Neighborhood")}>
                       <select name="zone" className="mm-select" required defaultValue="">
-                        <option value="">Choose a neighborhood</option>
+                        <option value="">{t("Choose a neighborhood")}</option>
                         {zones.map((z) => (
                           <option key={z}>{z}</option>
                         ))}
                       </select>
                     </Field>
 
-                    <p className="mm-field-hint">
-                      Do not enter CNIC, phone numbers, private addresses, medical details, or financial data. Providers and riders must be checked by the coordinator before real operations.
-                    </p>
+                    <p className="mm-field-hint">{t("Do not enter CNIC, phone numbers, private addresses, medical details, or financial data. Providers and riders must be checked by the coordinator before real operations.")+" "}</p>
 
                     <label className="mm-check-row">
                       <input type="checkbox" name="consent" required />
-                      <span>
-                        I agree that my submitted display name, role, and neighborhood can be reviewed by this
-                        network’s coordinator.
-                      </span>
+                      <span>{t("I agree that my submitted display name, role, and neighborhood can be reviewed by this network’s coordinator.")+" "}</span>
                     </label>
 
                     <Button type="submit" disabled={busy}>
-                      {busy ? 'Submitting…' : 'Submit application for approval'}
+                      {busy ? t("Submitting…") : t("Submit application for approval")}
                     </Button>
                   </form>
                 ) : (
-                  <Banner tone="info" title="Registration closed">
-                    New public applications are closed for this network. Existing application statuses remain
-                    visible.
-                  </Banner>
+                  <Banner tone="info" title={t("Registration closed")}>{t("New public applications are closed for this network. Existing application statuses remain visible.")+" "}</Banner>
                 )}
               </>
             )
@@ -422,6 +396,7 @@ export function AdminApplications({
   act: (name: string, payload: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
 }) {
+  useLocale();
   const data = w.onboarding || { registrationOpen: false, applications: [] };
   const pending = data.applications.filter((a) => a.status === 'pending');
   const reviewed = data.applications
@@ -432,38 +407,35 @@ export function AdminApplications({
 
   return (
     <Card
-      title="Registration & access review"
+      title={t("Registration & access review")}
       icon={<ShieldCheck size={19} aria-hidden="true" />}
-      subtitle="Approve or decline applications from authenticated accounts. Private invitations remain available below."
+      subtitle={t("Approve or decline applications from authenticated accounts. Private invitations remain available below.")}
       action={
         <StatusBadge
           value={data.registrationOpen ? 'active' : 'neutral'}
           tone={data.registrationOpen ? 'good' : 'neutral'}
-          label={data.registrationOpen ? 'Public open' : 'Invite only'}
+          label={data.registrationOpen ? t("Public open") : t("Invite only")}
         />
       }
     >
       <div className="mm-item-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 260px' }}>
-          <strong style={{ fontSize: 'var(--text-sm)' }}>Accept public applications</strong>
-          <p className="mm-field-hint" style={{ marginTop: '0.2rem' }}>
-            Opening registration publishes this network’s name and aggregate totals on the guest site. No one
-            gains access until you approve their role.
-          </p>
+          <strong style={{ fontSize: 'var(--text-sm)' }}>{t("Accept public applications")}</strong>
+          <p className="mm-field-hint" style={{ marginTop: '0.2rem' }}>{t("Opening registration publishes this network’s name and aggregate totals on the guest site. No one gains access until you approve their role.")+" "}</p>
         </div>
         <Button
           variant={data.registrationOpen ? 'secondary' : 'primary'}
           disabled={busy}
           onClick={() => void act('onboarding.public', { open: !data.registrationOpen })}
         >
-          {data.registrationOpen ? 'Close public registration' : 'Open public registration'}
+          {data.registrationOpen ? t("Close public registration") : t("Open public registration")}
         </Button>
       </div>
 
       {data.registrationOpen && (
         <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px' }}>
-            <Field label="Public application link">
+            <Field label={t("Public application link")}>
               <Input readOnly value={shareUrl} onFocus={(e) => e.currentTarget.select()} />
             </Field>
           </div>
@@ -480,26 +452,23 @@ export function AdminApplications({
             }}
           >
             {copied ? <CheckCircle2 size={15} /> : <Copy size={15} />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t("Copied") : t("Copy")}
           </Button>
         </div>
       )}
 
       <div>
-        <p className="mm-card-kicker" style={{ marginBottom: '0.5rem' }}>
-          Pending review ({pending.length})
+        <p className="mm-card-kicker" style={{ marginBottom: '0.5rem' }}>{t("Pending review (")}{pending.length})
         </p>
         {pending.length === 0 ? (
-          <EmptyState icon={<HeartHandshake size={24} aria-hidden="true" />}>
-            No pending public applications.
-          </EmptyState>
+          <EmptyState icon={<HeartHandshake size={24} aria-hidden="true" />}>{t("No pending public applications.")+" "}</EmptyState>
         ) : (
           pending.map((a) => (
             <article className="mm-record" key={a.id}>
               <div className="mm-record-main">
                 <strong>{a.displayName}</strong>
                 <p className="mm-record-meta">
-                  {roleLabels[a.role]} · {a.zone} · Applied {humanDate(a.createdAt)}
+                  {t(roleLabels[a.role])} · {a.zone}{t("· Applied")+" "}{humanDate(a.createdAt)}
                 </p>
               </div>
               <div className="mm-actions">
@@ -507,32 +476,24 @@ export function AdminApplications({
                   size="sm"
                   disabled={busy}
                   onClick={() => void act('onboarding.review', { applicationId: a.id, approve: true })}
-                >
-                  Approve role
-                </Button>
+                >{t("Approve role")+" "}</Button>
                 <Button
                   size="sm"
                   variant="danger"
                   disabled={busy}
                   onClick={() => void act('onboarding.review', { applicationId: a.id, approve: false })}
-                >
-                  Decline
-                </Button>
+                >{t("Decline")+" "}</Button>
               </div>
             </article>
           ))
         )}
       </div>
 
-      <p className="mm-field-hint">
-        Verify real providers and riders offline before approving. Coordinator approval is workspace access,
-        not external regulatory certification.
-      </p>
+      <p className="mm-field-hint">{t("Verify real providers and riders offline before approving. Coordinator approval is workspace access, not external regulatory certification.")+" "}</p>
 
       {reviewed.length > 0 && (
         <details className="mm-item-panel">
-          <summary style={{ cursor: 'pointer', fontWeight: 650, fontSize: 'var(--text-sm)' }}>
-            Reviewed applications ({reviewed.length})
+          <summary style={{ cursor: 'pointer', fontWeight: 650, fontSize: 'var(--text-sm)' }}>{t("Reviewed applications (")}{reviewed.length})
           </summary>
           <div style={{ marginTop: '0.5rem' }}>
             {reviewed.map((a) => (
@@ -540,7 +501,7 @@ export function AdminApplications({
                 <div className="mm-record-main">
                   <strong>{a.displayName}</strong>
                   <p className="mm-record-meta">
-                    {roleLabels[a.role]} · {a.zone} {a.reviewedAt ? `· ${humanDate(a.reviewedAt)}` : ''}
+                    {t(roleLabels[a.role])} · {a.zone} {a.reviewedAt ? `· ${humanDate(a.reviewedAt)}` : ''}
                   </p>
                 </div>
                 <StatusBadge value={a.status} />
