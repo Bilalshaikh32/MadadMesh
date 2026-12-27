@@ -1,3 +1,5 @@
+import {n2QueryPage} from './storage/normalized-query.js';
+import {n2ExecuteCommand,n2View} from './storage/normalized-command.js';
 // Live API. The caller passes trusted platform identity, never client-provided role claims.
 import {NetworkError,newLiveWorkspace,joinLiveWorkspace,applyLiveAction,liveView,liveIsMember,liveWorkspaceSummary,liveImpactCSV,applyGuestAssistedAction} from './network-engine.js';
 import {onboardingApply,onboardingMine} from './onboarding.js';
@@ -24,10 +26,11 @@ async function networkPage(store,url,options){
 const networkIdValid=id=>/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id||'');
 async function networkMemberView(store,id,uid){const r=await store.get(id);if(!r||!liveIsMember(r.state,uid))throw new NetworkError(404,'Workspace not found.');return r}
 function networkTokenMatch(expected,given){if(typeof expected!=='string'||!expected||typeof given!=='string'||given.length>256)return false;let mismatch=expected.length^given.length;for(let i=0;i<expected.length;i++)mismatch|=expected.charCodeAt(i)^(given.charCodeAt(i)||0);return mismatch===0}
-export async function handleNetwork(request,{store,identity,pepper,smokeToken,adminSetupToken,requireAdminSetup=false,requireAdminClaim=false,requireCoordinatorMfa=false,coordinatorMfa=false,maintenanceToken,rateLimitPublic,rateLimitAdmin,requireDurableLimits=false,devMode=false,notificationOptions}={}){
+export async function handleNetwork(request,{store,identity,pepper,smokeToken,adminSetupToken,requireAdminSetup=false,requireAdminClaim=false,requireCoordinatorMfa=false,coordinatorMfa=false,maintenanceToken,rateLimitPublic,rateLimitAdmin,requireDurableLimits=false,devMode=false,notificationOptions,commandPepper}={}){
  try{
-  const url=new URL(request.url),path=url.pathname;const method=request.method;
-  if(path==='/api/network/status'&&method==='GET')return networkJSON({ready:!!store,authenticated:!!identity,mode:devMode?'local-development':'live',verificationConfigured:!!pepper,apiVersion:1});
+  const url=new URL(request.url),v2=url.pathname.startsWith('/api/network/v2/'),path=v2?url.pathname.replace('/api/network/v2/','/api/network/'):url.pathname;const method=request.method;
+  if(v2&&!store?.normalized)return networkJSON({error:'Normalized workspace API is not enabled.'},503);
+  if(path==='/api/network/status'&&method==='GET')return networkJSON({ready:!!store,authenticated:!!identity,mode:devMode?'local-development':'live',verificationConfigured:!!pepper,apiVersion:store?.normalized?2:1});
   if(path==='/api/network/smoke'&&method==='POST'){
    if(!networkTokenMatch(smokeToken||'',request.headers.get('X-MadadMesh-Smoke-Token')||''))return networkJSON({error:'Not found.'},404);
    if(!store||typeof store.smoke!=='function')return networkJSON({pass:false,ready:false},503);
@@ -57,6 +60,7 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
   }
   if(!identity||typeof identity!=='string')return networkJSON({error:'Sign in to use Live Workspace.'},401);
   if(!store)return networkJSON({error:'Live network database is not configured.'},503);
+  const workspaceView=row=>(row.mode==='normalized'||row.mode==='rollback-frozen')?n2View(row,identity):liveView(row.state,identity);
   const assertMfa=()=>{if(requireCoordinatorMfa&&!coordinatorMfa)throw new NetworkError(403,'Complete coordinator two-step verification first.');};
   const memberView=async id=>{const row=await networkMemberView(store,id,identity);if(liveWorkspaceSummary(row.state,identity)?.role==='admin')assertMfa();return row;};
   if(path==='/api/network/applications'&&method==='GET'){const {rows,nextCursor}=await networkPage(store,url,{kind:'applications',uid:identity});return networkJSON({applications:rows.map(r=>({workspaceId:r.state.id,workspaceName:r.state.name,...onboardingMine(r.state,identity)})),nextCursor});}
@@ -78,9 +82,15 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
       const rows=await store.list(identity);if(rows.filter(x=>liveWorkspaceSummary(x.state,identity)?.role==='admin').length>=3)throw new NetworkError(409,'Workspace limit reached.');
       r=await store.create(s);
     }
-    return networkJSON({revision:r.revision,workspace:liveView(r.state,identity)},201);
+    return networkJSON({revision:r.revision,workspace:workspaceView(r)},201);
    }
    return networkJSON({error:'Method not allowed.'},405);
+  }
+  const recordPage=path.match(/^\/api\/network\/workspaces\/([^/]+)\/records\/([a-z]+)$/);
+  if(v2&&recordPage&&method==='GET'){
+   const row=await memberView(recordPage[1]);if(row.mode!=='normalized'&&row.mode!=='rollback-frozen')throw new NetworkError(409,'Workspace has not migrated.');
+   const limit=url.searchParams.has('limit')?Number(url.searchParams.get('limit')):25;
+   return networkJSON(await n2QueryPage(store.normalized,row,identity,recordPage[2],{limit,cursor:url.searchParams.get('cursor'),filter:url.searchParams.get('filter')||'all',pepper:commandPepper}));
   }
   const suffix=path.match(/^\/api\/network\/workspaces\/([^/]+)(?:\/(join|actions|report|application))?$/);if(!suffix||!networkIdValid(suffix[1]))return networkJSON({error:'Not found.'},404);const [,id,operation]=suffix;
   if(operation==='application'&&['GET','POST'].includes(method)){
@@ -90,10 +100,28 @@ export async function handleNetwork(request,{store,identity,pepper,smokeToken,ad
     for(let i=0;i<3;i++){const row=await store.get(id);if(!row)throw new NetworkError(404,'Network not found.');const state=structuredClone(row.state);trackPrune(state);const result=await onboardingApply(state,identity,input);if(await store.save(id,row.revision,state))return networkJSON({...onboardingMine(state,identity),result},201)}
     return networkJSON({error:'Network changed. Please retry.'},409);
   }
-  if(!operation&&method==='GET'){const row=await memberView(id);const scope=url.searchParams.get('scope'),role=liveWorkspaceSummary(row.state,identity)?.role;if((scope==='admin'&&role!=='admin')||(scope==='participant'&&role==='admin'))throw new NetworkError(403,'This account does not have access to this portal.');return networkJSON({revision:row.revision,workspace:liveView(row.state,identity)});}
+  if(!operation&&method==='GET'){const row=await memberView(id);const scope=url.searchParams.get('scope'),role=liveWorkspaceSummary(row.state,identity)?.role;if((scope==='admin'&&role!=='admin')||(scope==='participant'&&role==='admin'))throw new NetworkError(403,'This account does not have access to this portal.');return networkJSON({revision:row.revision,workspace:workspaceView(row)});}
   if(operation==='report'&&method==='GET'){const row=await memberView(id);const role=liveWorkspaceSummary(row.state,identity).role;if(!['admin','observer','sponsor'].includes(role))return networkJSON({error:'This role cannot download aggregate reports.'},403);return new Response(liveImpactCSV(row.state),{status:200,headers:{...networkHeaders,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="madadmesh-live-impact.csv"'}});}
-  if(operation==='join'&&method==='POST'){const {inviteCode}=await networkBody(request);for(let i=0;i<3;i++){const row=await store.get(id);if(!row)return networkJSON({error:'Invalid or expired invitation.'},403);if(liveWorkspaceSummary(row.state,identity)?.role==='admin')assertMfa();const state=structuredClone(row.state);trackPrune(state);const joined=await joinLiveWorkspace(state,identity,inviteCode);if(joined.alreadyMember)return networkJSON({revision:row.revision,workspace:liveView(state,identity)});if(await store.save(id,row.revision,state))return networkJSON({revision:row.revision+1,workspace:liveView(state,identity)});}return networkJSON({error:'Workspace changed. Retry invitation.'},409);}
-  if(operation==='actions'&&method==='POST'){const {revision,commandId,action,payload}=await networkBody(request);if(!Number.isInteger(revision)||revision<0||typeof commandId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(commandId)||typeof action!=='string')throw new NetworkError(400,'Provide revision, unique commandId, action and payload.');const row=await memberView(id);if(row.state.commands.some(c=>c.id===commandId&&c.userId===identity))return networkJSON({error:'Action already applied. Refresh workspace.',revision:row.revision},409);if(row.revision!==revision)return networkJSON({error:'Workspace changed. Refresh and retry.',revision:row.revision},409);const state=structuredClone(row.state);const result=await applyLiveAction(state,identity,action,payload,{pepper});state.commands.push({id:commandId,userId:identity});if(state.commands.length>500)state.commands.splice(0,state.commands.length-500);if(!await store.save(id,row.revision,state))return networkJSON({error:'Workspace changed. Refresh and retry.'},409);if(result.error)return networkJSON({error:result.error.message,attemptsRemaining:result.error.attemptsRemaining,revision:revision+1},result.error.status);if(['onboarding.review','onboarding.notification.retry'].includes(action)&&notificationOptions){const notificationId=result.notificationId;if(notificationId){let notice={status:'uncertain'},latest=null;try{notice=await flushApprovalNotification(store,id,{...notificationOptions,notificationId,allowUncertain:result.allowUncertain===true});latest=await store.get(id)}catch{}const {allowUncertain,...safeResult}=result;return networkJSON({revision:latest?.revision??revision+1,result:{...safeResult,notificationStatus:notice.status},workspace:liveView(latest?.state??state,identity)})}}return networkJSON({revision:revision+1,result,workspace:liveView(state,identity)});}
+  if(operation==='join'&&method==='POST'){const {inviteCode}=await networkBody(request);for(let i=0;i<3;i++){const row=await store.get(id);if(!row)return networkJSON({error:'Invalid or expired invitation.'},403);if(liveWorkspaceSummary(row.state,identity)?.role==='admin')assertMfa();const state=structuredClone(row.state);trackPrune(state);const joined=await joinLiveWorkspace(state,identity,inviteCode);if(joined.alreadyMember)return networkJSON({revision:row.revision,workspace:workspaceView(row)});if(await store.save(id,row.revision,state)){const saved=await store.get(id);return networkJSON({revision:saved.revision,workspace:workspaceView(saved)});}}return networkJSON({error:'Workspace changed. Retry invitation.'},409);}
+  if(operation==='actions'&&method==='POST'){
+    if(store.normalized){
+     const initial=await memberView(id);
+     if(initial.mode==='frozen'||initial.mode==='rollback-frozen')throw new NetworkError(503,'Workspace writes are paused for maintenance.');
+     if(initial.mode==='normalized'){
+      if(!v2)return networkJSON({error:'Reload the updated workspace before submitting changes.',code:'workspace-upgrade-required'},426);
+      const input=await networkBody(request);
+      const applied=await n2ExecuteCommand(store.normalized,id,identity,input,{pepper,commandPepper,assertMfa});
+      let latest=applied.row,result=applied.result;
+      if(result.error)return networkJSON({error:result.error.message,attemptsRemaining:result.error.attemptsRemaining,revision:latest.revision},result.error.status);
+      if(!applied.replayed&&['onboarding.review','onboarding.notification.retry'].includes(input.action)&&notificationOptions&&result.notificationId){
+       let notice={status:'uncertain'};try{notice=await flushApprovalNotification(store,id,{...notificationOptions,notificationId:result.notificationId,allowUncertain:result.allowUncertain===true});latest=await store.get(id)}catch{}
+       const {allowUncertain,...safeResult}=result;result={...safeResult,notificationStatus:notice.status};
+      }
+      return networkJSON({revision:latest.revision,result,workspace:workspaceView(latest),...(applied.replayed?{replayed:true}:{})});
+     }
+     if(v2)return networkJSON({error:'Workspace has not migrated; use the legacy workspace API.'},409);
+    }
+    const {revision,commandId,action,payload}=await networkBody(request);if(!Number.isInteger(revision)||revision<0||typeof commandId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(commandId)||typeof action!=='string')throw new NetworkError(400,'Provide revision, unique commandId, action and payload.');const row=await memberView(id);if(row.state.commands.some(c=>c.id===commandId&&c.userId===identity))return networkJSON({error:'Action already applied. Refresh workspace.',revision:row.revision},409);if(row.revision!==revision)return networkJSON({error:'Workspace changed. Refresh and retry.',revision:row.revision},409);const state=structuredClone(row.state);const result=await applyLiveAction(state,identity,action,payload,{pepper});state.commands.push({id:commandId,userId:identity});if(state.commands.length>500)state.commands.splice(0,state.commands.length-500);if(!await store.save(id,row.revision,state))return networkJSON({error:'Workspace changed. Refresh and retry.'},409);if(result.error)return networkJSON({error:result.error.message,attemptsRemaining:result.error.attemptsRemaining,revision:revision+1},result.error.status);if(['onboarding.review','onboarding.notification.retry'].includes(action)&&notificationOptions){const notificationId=result.notificationId;if(notificationId){let notice={status:'uncertain'},latest=null;try{notice=await flushApprovalNotification(store,id,{...notificationOptions,notificationId,allowUncertain:result.allowUncertain===true});latest=await store.get(id)}catch{}const {allowUncertain,...safeResult}=result;return networkJSON({revision:latest?.revision??revision+1,result:{...safeResult,notificationStatus:notice.status},workspace:liveView(latest?.state??state,identity)})}}return networkJSON({revision:revision+1,result,workspace:liveView(state,identity)});}
   return networkJSON({error:'Method not allowed.'},405);
  }catch(error){return error instanceof NetworkError?networkJSON({error:error.message},error.status):networkJSON({error:'Live network temporarily unavailable.'},503)}
 }

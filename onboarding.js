@@ -1,3 +1,4 @@
+import {normalizedCapacity} from './storage/active-capacity.js';
 // Role-specific account applications. Registration is opt-in per workspace.
 // Only the authenticated identity supplied by the server can apply.
 import {NetworkError} from './network-engine.js';
@@ -98,12 +99,12 @@ export function onboardingReview(s,uid,action,payload){
     if(s.members.length>=100)onboardingFail(409,'Member capacity reached.');
     let entityId=null;
     if(application.role==='provider'){
-      if(s.providers.length>=50)onboardingFail(409,'Provider capacity reached.');
+      if(normalizedCapacity(s,'providers')>=50)onboardingFail(409,'Provider capacity reached.');
       entityId=crypto.randomUUID();
       s.providers.push({id:entityId,name:application.displayName,zone:application.zone,active:true,approved:true,stock:{},stockUpdatedAt:{}});
     }
     if(application.role==='rider'){
-      if(s.riders.length>=50)onboardingFail(409,'Rider capacity reached.');
+      if(normalizedCapacity(s,'riders')>=50)onboardingFail(409,'Rider capacity reached.');
       entityId=crypto.randomUUID();
       s.riders.push({id:entityId,name:application.displayName,zone:application.zone,active:true});
     }

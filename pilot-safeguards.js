@@ -1,3 +1,4 @@
+import {normalizedCapacity} from './storage/active-capacity.js';
 import {requestLimitViolation} from './request-policy.js';
 // Pilot-specific policy. Legacy workspaces do not acquire invented approvals.
 import {NetworkError,LIVE_CATEGORIES} from './network-engine.js';
@@ -229,7 +230,7 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
       if(d.intakes.some(t=>t.submittedBy===m.id&&t.submissionReference===submissionRef))pilotFail(409,'This intake reference has already been submitted.');
       const neededBy=p.neededBy||null;
       if(neededBy&&(!pilotFuture(neededBy,now)||typeof neededBy!=='string'))pilotFail(400,'Enter a future delivery deadline.');
-      if(d.intakes.length>=200)pilotFail(409,'Assisted intake capacity reached.');
+      if(normalizedCapacity(s,'intakes')>=200)pilotFail(409,'Assisted intake capacity reached.');
       const claimReference=pilotId()+pilotId(),id=pilotId(),claimHash=await pilotHash(s.id+'|'+claimReference);
       const t={id,status:'pending-recipient',submittedBy:m.id,submittedAt:date,submissionReference:submissionRef,hubId:h.id,category,quantity,neededBy:neededBy?new Date(neededBy).toISOString():null,claimHash,claimExpiresAt:new Date(pilotTime(now)+7*86400000).toISOString()};
       d.intakes.push(t);pilotAudit(s,m,action,id,now);return {id,status:t.status,claimReference,claimExpiresAt:t.claimExpiresAt};
@@ -241,7 +242,7 @@ export async function pilotAction(s,m,action,p={},now=Date.now()){
       if(!t||t.submittedBy===m.id||!pilotFuture(t.claimExpiresAt,now))pilotFail(409,'Intake claim is unavailable or expired.');
       const h=pilotApprovedHub(s,t.hubId);
       if(t.neededBy&&!pilotFuture(t.neededBy,now))pilotFail(409,'The intake deadline has passed; request a new intake.');
-      if(s.requests.length>=200)pilotFail(409,'Request capacity reached.');
+      if(normalizedCapacity(s,'requests')>=200)pilotFail(409,'Request capacity reached.');
       const r={id:pilotId(),requesterId:m.userId,category:t.category,quantity:t.quantity,zone:h.zone,publicHub:h.name,hubId:h.id,description:'',neededBy:t.neededBy,status:'open',createdAt:date,assistedIntakeId:t.id};
       const violation=requestLimitViolation(s,r);if(violation)pilotFail(409,violation);s.requests.push(r);t.status='claimed';t.requestId=r.id;t.claimedAt=date;delete t.claimHash;delete t.recovery;pilotAudit(s,m,action,t.id,now);return {id:r.id,requestId:r.id,status:'claimed'};
     }
@@ -314,7 +315,7 @@ export async function pilotGuestIntake(s,p,now=Date.now()){
  if(p.action==='activate'&&t.status==='pending-recipient'){
    const h=pilotApprovedHub(s,t.hubId);
    if(t.neededBy&&!pilotFuture(t.neededBy,now))pilotFail(409,'The intake deadline has passed. Ask the worker for another intake.');
-   if(s.requests.length>=200)pilotFail(409,'Request capacity reached.');
+   if(normalizedCapacity(s,'requests')>=200)pilotFail(409,'Request capacity reached.');
    const r={id:pilotId(),requesterId:null,guestAssisted:true,assistedIntakeId:t.id,category:t.category,quantity:t.quantity,zone:h.zone,publicHub:h.name,hubId:h.id,description:'',neededBy:t.neededBy,status:'open',createdAt:pilotISO(now)};
    s.requests.push(r);t.status='guest-claimed';t.requestId=r.id;t.claimedAt=pilotISO(now);
    pilotAudit(s,{id:null,role:'guest-recipient'},'pilot.intake.guest-activated',t.id,now);

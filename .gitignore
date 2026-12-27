@@ -16,3 +16,6 @@ ui/.npm-cache/
 # Python test artifacts
 __pycache__/
 *.pyc
+
+# Local D1/workerd emulator artifacts
+.wrangler/

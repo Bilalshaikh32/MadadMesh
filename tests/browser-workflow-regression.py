@@ -2,6 +2,7 @@
 Run tests/browser-worker-fixture.mjs after building the Worker. Only loopback.
 """
 import asyncio
+import json
 import base64
 import hashlib
 import hmac
@@ -108,10 +109,17 @@ async def main():
             citizen=await signup(browser,"citizen")
             created=await api(admin,"/api/network/workspaces",{"name":"Isolated aid workflow","adminSetupCode":"fixture-admin-code"},201)
             wid=created["workspace"]["id"]
+            if os.environ.get("MADADMESH_V2_FIXTURE")=="1":assert created["workspace"]["apiVersion"]==2
             root="/api/network/workspaces/"+wid
             async def snapshot(ctx):return await api(ctx,root)
             async def act(ctx,name,payload={},status=200):
                 snap=await snapshot(ctx)
+                if snap["workspace"].get("apiVersion")==2:
+                    w=snap["workspace"];ids={v for v in payload.values() if isinstance(v,str)}
+                    if w["member"].get("entityId"):ids.add(w["member"]["entityId"])
+                    if name=="stock.set":ids.add(json.dumps([payload.get("providerId"),payload.get("category")],separators=(",",":")))
+                    versions={"config":w["configVersion"],**{k:v for k,v in w["versions"].items() if json.loads(k)[1] in ids}}
+                    return await api(ctx,root.replace("/network/","/network/v2/")+"/actions",{"expectedVersions":versions,"commandId":str(uuid.uuid4()),"action":name,"payload":payload},status)
                 return await api(ctx,root+"/actions",{"revision":snap["revision"],"commandId":str(uuid.uuid4()),"action":name,"payload":payload},status)
             async def join(ctx,role,entity=None):
                 invite=(await act(admin,"member.invite",{"role":role,"entityId":entity}))["result"]["inviteCode"]
@@ -177,7 +185,7 @@ async def main():
                 await expect(ap.get_by_text("Overdue offers processed; check current reservations and missions")).to_be_visible()
             else: await act(admin,"sla.sweep")
             after=(await snapshot(admin))["workspace"]["allocations"]
-            assert after[0]["status"]=="cancelled" and after[1]["providerId"]==second and after[1]["status"]=="reserved"
+            assert after[0]["status"]=="cancelled" and after[1]["providerId"]==second and after[1]["status"]=="reserved", (after,first,second)
             if not API_ONLY:
                 pp=await p2.new_page()
                 await pp.goto(BASE+"/portal")

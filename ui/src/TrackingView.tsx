@@ -1,3 +1,4 @@
+import { trackingCommand } from './api';
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -105,7 +106,7 @@ type Tracking = {
 };
 type Act = (action: string, payload: Record<string, unknown>) => Promise<boolean>;
 type Props = {
-  w: { id: string; member: { role: string }; tracking?: Tracking };
+  w: { id: string; apiVersion?: number; member: { role: string }; tracking?: Tracking };
   act: Act;
   busy: boolean;
   refresh?: () => Promise<unknown>;
@@ -211,11 +212,13 @@ function RiderControls({
   busy,
   workspaceId,
   refresh,
+  normalized=false,
 }: {
   mission: MissionTrack;
   act: Act;
   busy: boolean;
   workspaceId: string;
+  normalized?: boolean;
   refresh?: () => Promise<unknown>;
 }) {
   const [sharing, setSharing] = useState(false);
@@ -228,6 +231,7 @@ function RiderControls({
   const generation = useRef(0);
   const timer = useRef<number | null>(null);
   const sending = useRef(false);
+  const shareId = useRef<string|null>(null);
 
   const clear = () => {
     active.current = false;
@@ -238,7 +242,7 @@ function RiderControls({
     }
   };
 
-  useEffect(() => () => clear(), [workspaceId, mission.id]);
+  useEffect(() => () => {const id=shareId.current;clear();shareId.current=null;if(normalized&&id)void trackingCommand(workspaceId,'tracking.stop',{missionId:mission.id,shareId:id}).catch(()=>{});}, [workspaceId, mission.id,normalized]);
   useEffect(() => {
     if (!mission.canShare && active.current) {
       clear();
@@ -248,7 +252,7 @@ function RiderControls({
   }, [mission.canShare]);
 
   async function sample() {
-    if (!active.current || sending.current || current.current.busy || document.hidden || !current.current.mission.canShare) {
+    if (!active.current || sending.current || (!normalized&&current.current.busy) || document.hidden || !current.current.mission.canShare) {
       return;
     }
     const token = generation.current;
@@ -271,14 +275,18 @@ function RiderControls({
         setMessage('GPS accuracy is too low. Move to an open area and try again.');
         return;
       }
-      const ok = await current.current.act('tracking.location', {
+      const locationPayload = {
         missionId: current.current.mission.id,
         consent: true,
         lat: latitude,
         lon: longitude,
         accuracyM: accuracy,
         capturedAt: new Date(position.timestamp).toISOString(),
-      });
+      };
+      let ok=false;
+      if(normalized&&shareId.current){
+        try{await trackingCommand(workspaceId,'tracking.location',{...locationPayload,shareId:shareId.current});ok=true;void refresh?.();}catch{ok=false;}
+      }else if(!normalized)ok=await current.current.act('tracking.location',locationPayload);
       if (active.current && token === generation.current) {
         setMessage(
           ok
@@ -312,7 +320,7 @@ function RiderControls({
     }
   }
 
-  function start() {
+  async function start() {
     if (!consent || !mission.canShare || active.current) return;
     if (!window.isSecureContext || !navigator.geolocation) {
       setMessage('Open MadadMesh in a secure HTTPS browser tab with location support.');
@@ -322,6 +330,10 @@ function RiderControls({
     generation.current++;
     setSharing(true);
     setMessage('Requesting your current location…');
+    if(normalized){
+      const id=crypto.randomUUID();shareId.current=id;
+      try{await trackingCommand(workspaceId,'tracking.start',{missionId:mission.id,shareId:id,consent:true});if(!active.current||shareId.current!==id){void trackingCommand(workspaceId,'tracking.stop',{missionId:mission.id,shareId:id}).catch(()=>{});return;}}catch{clear();setSharing(false);shareId.current=null;setMessage('Unable to start consent session. Try again.');return;}
+    }
     void sample();
     timer.current = window.setInterval(() => void sample(), 30000);
   }
@@ -332,7 +344,10 @@ function RiderControls({
     setConsent(false);
     setInFlight(false);
     setMessage('GPS sampling stopped.');
-    if (!current.current.busy) {
+    if(normalized){
+      const id=shareId.current;shareId.current=null;
+      try{await trackingCommand(workspaceId,'tracking.stop',{missionId:mission.id,...(id?{shareId:id}:{clearSaved:true})});setMessage('Location sharing stopped and the saved point cleared.');void refresh?.();}catch{setMessage('GPS sampling stopped; the last point expires within 90 seconds.');}
+    }else if (!current.current.busy) {
       const ok = await current.current.act('tracking.stop', { missionId: current.current.mission.id });
       setMessage(
         ok
@@ -822,6 +837,7 @@ export default function TrackingView({ w, act, busy, refresh }: Props) {
                 <RiderControls
                   key={`${w.id}/${m.id}`}
                   workspaceId={w.id}
+                  normalized={w.apiVersion===2}
                   mission={m}
                   act={act}
                   busy={busy}
