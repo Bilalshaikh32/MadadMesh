@@ -84,7 +84,7 @@ test('actual OTP hash binds quantity plan, partial resolution permits only resid
  for(const p of s.providers){p.active=true;p.approved=true;}
  s.riders.push({id:'r',name:'Rider test',zone:'Lyari',active:true});
  await applyLiveAction(s,'provider','stock.set',{providerId:'p',category:'ration packs',quantity:10});
- const matched=await applyLiveAction(s,'citizen','request.match',{requestId:'q'});
+ const matched=await applyLiveAction(s,'admin','request.match',{requestId:'q'});
  assert.equal(matched.remaining,0);
  const reserved=s.allocations.filter(a=>a.status==='reserved');
  assert.equal(reserved.reduce((n,a)=>n+a.qty,0),7);

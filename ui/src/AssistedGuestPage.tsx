@@ -6,6 +6,7 @@ import './auth/auth.css';
 
 type GuestStatus = {
   status: string;
+  approvalStatus?: 'approved'|'pending';
   category: string;
   quantity: number;
   zone?: string;
@@ -139,6 +140,7 @@ export default function AssistedGuestPage() {
                   {data.quantity} {data.category}
                 </strong>
                 <StatusBadge value={data.status} />
+                {data.status==='open' && data.approvalStatus==='pending' && <StatusBadge value="pending" label="Awaiting coordinator approval" />}
               </div>
               {data.publicHub && (
                 <p className="mm-field-hint" style={{ margin: 0 }}>

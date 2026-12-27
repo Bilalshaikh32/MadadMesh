@@ -893,6 +893,7 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
             quantity: Number(quantity),
             ...(w.pilot?.enabled ? { hubId: str(f, 'hubId') } : { zone, publicHub: str(f, 'publicHub') }),
             description,
+            ...(w.member.role==='admin'&&str(f,'exceptionReason')?{exceptionReason:str(f,'exceptionReason')}:{ }),
             ...(neededBy ? { neededBy: new Date(neededBy).toISOString() } : {}),
           });
           if (ok) {
@@ -923,6 +924,8 @@ function RequestForm({ w, act, busy }: { w: net.Workspace; act: Act; busy: boole
             ))}
           </select>
         </Field>
+        {w.requestPolicy && <p className="mm-field-hint">Pilot limit: {w.requestPolicy.activeRequests} active requests and {w.requestPolicy.outstandingUnitsPerCategory} outstanding units per category, per recipient account. Stock is reserved only after coordinator approval.</p>}
+        {w.member.role==='admin' && <Field label="Quota exception reason (only if needed)"><Input name="exceptionReason" minLength={8} maxLength={200}/></Field>}
         <Field label="Units needed">
           <Input
             name="quantity"
@@ -1058,7 +1061,8 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
             <div className="mm-stack">
               {paged.map((r) => {
                 const open = r.status === 'open';
-                const canMatch = open && (w.member.role === 'admin' || r.mine);
+                const canManage = open && (w.member.role === 'admin' || r.mine);
+                const canMatch = open && w.member.role === 'admin';
                 const accepted = w.allocations
                   .filter((a) => a.requestId === r.id && a.status === 'accepted')
                   .reduce((sum, a) => sum + a.qty, 0);
@@ -1081,6 +1085,7 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       </div>
                       <div className="mm-actions">
                         <StatusBadge value={r.status} />
+                        {open && <StatusBadge value={r.approvalStatus==='approved'?'approved':'pending'} label={r.approvalStatus==='approved'?'Approved':'Pending coordinator approval'} />}
                         {r.deadlineStatus && ['overdue', 'due-soon'].includes(r.deadlineStatus) && (
                           <StatusBadge value={r.deadlineStatus} />
                         )}
@@ -1099,15 +1104,15 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       {formatDate(r.neededBy)}
                     </p>
 
-                    {canMatch && (
+                    {canManage && (
                       <div className="mm-actions">
-                        <Button
+                        {canMatch && <Button
                           size="sm"
                           disabled={busy}
                           onClick={() => void act('request.match', { requestId: r.id })}
                         >
-                          Match available supply
-                        </Button>
+                          {r.approvalStatus==='approved'?'Match available supply':'Approve and match supply'}
+                        </Button>}
                         <ConfirmDialog
                           size="sm"
                           label="Cancel request"
@@ -1118,7 +1123,13 @@ export function RequestsPanel({ w, act, busy }: { w: net.Workspace; act: Act; bu
                       </div>
                     )}
 
-                    {canMatch && (
+                    {canMatch && r.approvalStatus!=='approved' && <details className="mm-item-divider">
+                      <summary>Document a coordinator quota exception</summary>
+                      <Form busy={busy} button="Approve exception and match" submit={f=>act('request.match',{requestId:r.id,exceptionReason:str(f,'exceptionReason')})}>
+                        <Field label="Exception reason"><Input name="exceptionReason" minLength={8} maxLength={200} required/></Field>
+                      </Form>
+                    </details>}
+                    {canManage && (
                       <div className="mm-item-divider">
                         <Form
                           busy={busy}
@@ -1205,6 +1216,11 @@ export function AllocationsPanel({ w, act, busy }: { w: net.Workspace; act: Act;
   const now=useResponseClock();
   return (
     <div className="mm-stack">
+    {w.member.role==='admin'&&w.requestPolicy&&<Card title="Recipient request limits" subtitle="Changes apply to new requests and approvals. Existing accepted commitments are not automatically released.">
+      <Form busy={busy} button="Save request limits" submit={f=>act('request.policy.configure',{activeRequests:num(f,'activeRequests'),outstandingUnitsPerCategory:num(f,'outstandingUnitsPerCategory')})}>
+        <div className="mm-form-grid"><Field label="Active requests per account"><Input name="activeRequests" type="number" min={1} max={20} defaultValue={w.requestPolicy.activeRequests} required/></Field><Field label="Outstanding units per category"><Input name="outstandingUnitsPerCategory" type="number" min={1} max={1000} defaultValue={w.requestPolicy.outstandingUnitsPerCategory} required/></Field></div>
+      </Form>
+    </Card>}
     {w.member.role==='admin'&&w.slaPolicy&&<Card title="Response policy" subtitle="New offers use these windows. Existing deadlines never change silently; review legacy offers manually.">
       <Form key={w.slaPolicy.providerMinutes+'-'+w.slaPolicy.riderMinutes} busy={busy} button="Save response windows" submit={f=>act('sla.configure',{providerMinutes:num(f,'providerMinutes'),riderMinutes:num(f,'riderMinutes')})}>
         <div className="mm-form-grid"><Field label="Provider response (minutes)"><Input name="providerMinutes" type="number" min={5} max={1440} defaultValue={w.slaPolicy.providerMinutes} required/></Field><Field label="Rider response (minutes)"><Input name="riderMinutes" type="number" min={2} max={120} defaultValue={w.slaPolicy.riderMinutes} required/></Field></div>

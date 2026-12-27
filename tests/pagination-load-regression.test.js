@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {D1LiveStore} from '../network-store-d1.js';
 import {FileLiveStore} from '../network-store-node.js';
-import {newLiveWorkspace,liveAvailable} from '../network-engine.js';
+import {newLiveWorkspace,liveAvailable,applyLiveAction} from '../network-engine.js';
 import {handleNetwork} from '../network-api.js';
 const base='https://fixture.example.test/api/network';
 function adapter(db){return {prepare(sql){return {bind(...args){return {run:()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}}),first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)})}}}},async batch(statements){db.exec('BEGIN IMMEDIATE');try{const rows=statements.map(s=>s.run());db.exec('COMMIT');return rows}catch(e){db.exec('ROLLBACK');throw e}}}}
@@ -43,7 +43,7 @@ test('isolated concurrent revision storm preserves allocation integrity; SQLite 
  try{
   await dbSchema(db);const store=new D1LiveStore(adapter(db));
   const s=newLiveWorkspace('Fixture load','admin'),pid=crypto.randomUUID();s.providers.push({id:pid,name:'Test stock',zone:'Lyari',active:true,approved:true,stock:{'ration packs':20},stockUpdatedAt:{'ration packs':new Date().toISOString()}});s.members.push({id:crypto.randomUUID(),userId:'provider',role:'provider',entityId:pid},{id:crypto.randomUUID(),userId:'citizen',role:'citizen',entityId:null});
-  await store.create(s);const path='/workspaces/'+s.id+'/actions';
+  await applyLiveAction(s,'admin','request.policy.configure',{activeRequests:8,outstandingUnitsPerCategory:50});await store.create(s);const path='/workspaces/'+s.id+'/actions';
   for(let round=0;round<8;round++){
    const row=await store.get(s.id),payload={category:'ration packs',quantity:4,zone:'Lyari',publicHub:'Fixture hall'};
    const actions=await Promise.all(Array.from({length:12},()=>call(store,'citizen',path,{revision:row.revision,commandId:crypto.randomUUID(),action:'request.create',payload})));
@@ -51,7 +51,7 @@ test('isolated concurrent revision storm preserves allocation integrity; SQLite 
   }
   const initial=await store.get(s.id);assert.equal(initial.state.requests.length,8);
   for(const request of initial.state.requests){
-   const current=await store.get(s.id);assert.equal((await call(store,'citizen',path,{revision:current.revision,commandId:crypto.randomUUID(),action:'request.match',payload:{requestId:request.id}})).status,200);
+   const current=await store.get(s.id);assert.equal((await call(store,'admin',path,{revision:current.revision,commandId:crypto.randomUUID(),action:'request.match',payload:{requestId:request.id}})).status,200);
   }
   const result=await store.get(s.id);assert.equal(result.state.allocations.reduce((n,a)=>n+a.qty,0),20);assert.equal(liveAvailable(result.state,pid,'ration packs'),0);
   // Isolated, synthetic SQLite backup/restore drill. This is not provider

@@ -35,6 +35,7 @@ type Props = {
 };
 
 const nextActionMap: Record<string, { label: string; nav: Nav }> = {
+  'approve-request': { label: 'Review and approve request', nav: 'requests' },
   'match-supply': { label: 'Mobilize or match supply', nav: 'requests' },
   'reservation-overdue': { label: 'Process overdue provider reservations', nav: 'allocations' },
   'rider-overdue': { label: 'Process overdue rider offer', nav: 'missions' },
