@@ -37,6 +37,7 @@
 | Phase 4 actual Chromium v1/v2 | zero failures, QR independent decode, no duplicate after lost response, Urdu/RTL six roles in normalized, private footer EN/Urdu matches release |
 | Mobile guest budget | initial entry 228,517 bytes; initial guest total 280,435 bytes across five chunks, 3D not loaded initially |
 | Actual local workerd D1 | additive schema applied; 20/20 independent writes, atomic abort and migration staging/cutover/pre-write rollback passed |
+| Fresh extracted prebuilt ZIP (no npm installation) | 5/5 HTTP/API checks pass, then independent actual Chromium signup/verification/sign-in and account persistence on restart pass |
 | Version/fingerprint | 0.9.2 / `ffc4bf1b15205e6fd75298a75ca8ac57fa0c91d2a7acd8072ea10b7cd92b849a` |
 
 The original baseline 15 failures were captured before implementing. New tests `phase5-bundler.test.js`, `phase5-local-browser.py`, source-launch and ZIP-smoke scripts exercise the actual packaged artifact, not just a fixture. Existing CI adds root npm ci, ordinary-launch probes and actual local Chromium to existing steps. GitHub CI has not yet run for Phase 5; no push or PR authorization yet. Actual SQLite adapter is not proof of hosted D1 performance; emulator tests separate. Real Windows CMD execution and real phone/printer, editorial Urdu and cellular testing remain unverified.
