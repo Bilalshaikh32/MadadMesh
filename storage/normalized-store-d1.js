@@ -1,3 +1,4 @@
+import {normalizedMaintenanceCandidates} from './normalized-maintenance.js';
 import {n2MarkClosures,n2ArchiveEligible} from './normalized-archive.js';
 import {N2_TABLES,n2Project,n2Hydrate,n2Stable,n2Key} from './normalized-projection.js';
 import {LIVE_CATEGORIES,NetworkError} from '../network-engine.js';
@@ -106,7 +107,7 @@ export class D1NormalizedStore{
  async get(id,{allowFrozen=false}={}){
   // One batch gives a consistent per-record version snapshot on the primary.
   const result=await this.db.batch([
-   this.stmt('SELECT w.*, f.mode FROM workspaces_v2 w JOIN workspace_migration_v2 f ON f.workspace_id=w.id WHERE w.id=?',id),
+   this.stmt('SELECT w.*, f.mode, f.recovery_freeze_id FROM workspaces_v2 w JOIN workspace_migration_v2 f ON f.workspace_id=w.id WHERE w.id=?',id),
    this.stmt('SELECT scope,version FROM workspace_v2_epochs WHERE workspace_id=?',id),
    ...N2_TABLES.map(t=>this.stmt('SELECT id,version,sort_order,payload FROM '+n2Table(t)+' WHERE workspace_id=? ORDER BY sort_order,id',id))
   ]);
@@ -115,7 +116,7 @@ export class D1NormalizedStore{
   const records={};
   for(const [i,t] of N2_TABLES.entries())records[t]=new Map(n2Rows(result[i+2]).map(r=>[r.id,{...r,payload:JSON.parse(r.payload)}]));
   const projection={meta:JSON.parse(meta.payload),records};
-  return {revision:meta.revision,configVersion:meta.version,mode:meta.mode,projection,epochs:new Map(n2Rows(result[1]).map(r=>[r.scope,r.version])),state:n2Hydrate(projection.meta,records)};
+  return {revision:meta.revision,configVersion:meta.version,mode:meta.mode,recoveryFreezeId:meta.recovery_freeze_id??null,projection,epochs:new Map(n2Rows(result[1]).map(r=>[r.scope,r.version])),state:n2Hydrate(projection.meta,records)};
  }
  async receipt(id,identity,commandId){return this.stmt('SELECT action,payload_proof,result FROM command_receipts_v2 WHERE workspace_id=? AND actor_id=? AND command_id=?',id,identity,commandId).first();}
  // New normalized workspaces are explicitly created on the separate v2 route.
@@ -183,7 +184,7 @@ export class D1NormalizedStore{
   if(trackingOnly){
    if(metaChanged||changes.some(c=>!['mission_tracking','audit_events'].includes(c.table)))throw Error('Tracking attempted a business change');
   }
-  this.guard(args,token,"EXISTS (SELECT 1 FROM workspace_migration_v2 WHERE workspace_id=? AND mode='normalized')",[id]);
+  this.guard(args,token,"EXISTS (SELECT 1 FROM workspace_migration_v2 WHERE workspace_id=? AND mode='normalized' AND recovery_freeze_id IS ?)",[id,row.recoveryFreezeId??null]);
   if(scopes){for(const scope of scopes)this.guard(args,token,'COALESCE((SELECT version FROM workspace_v2_epochs WHERE workspace_id=? AND scope=?),0)=?',[id,scope,row.epochs.get(scope)||0]);}
   else if(!trackingOnly)this.guard(args,token,'EXISTS (SELECT 1 FROM workspaces_v2 WHERE id=? AND revision=?)',[id,row.revision]);
   if(metaChanged)this.guard(args,token,'EXISTS (SELECT 1 FROM workspaces_v2 WHERE id=? AND version=?)',[id,row.configVersion]);
@@ -252,19 +253,24 @@ export class D1NormalizedStore{
  async listPublic(){return (await this.listPage({kind:'public',limit:50})).rows}
  async listApplications(uid){return (await this.listPage({kind:'applications',uid,limit:50})).rows}
  async pruneExpiredLocations(){
-  // Select bounded candidate workspaces via indexes, not every JSON workspace.
-  const stamp=n2Now(),since=new Date(Date.now()-30*86400000).toISOString(),archiveSince=new Date(Date.now()-90*86400000).toISOString();
-  const result=await this.stmt("SELECT DISTINCT workspace_id FROM (SELECT workspace_id FROM mission_tracking_v2 WHERE expires_at<=? UNION SELECT workspace_id FROM donation_intents_v2 WHERE created_at<=? UNION SELECT workspace_id FROM allocations_v2 WHERE status='reserved' AND respond_by<=? UNION SELECT workspace_id FROM missions_v2 WHERE status='offered' AND respond_by<=? UNION SELECT workspace_id FROM requests_v2 WHERE status IN ('cancelled','delivered') AND json_extract(payload,'$.archivedAt') IS NULL AND COALESCE(json_extract(payload,'$.closedAt'),json_extract(payload,'$.cancelledAt'),json_extract(payload,'$.deliveredAt'))<=? UNION SELECT workspace_id FROM providers_v2 WHERE retired_at<=? AND json_extract(payload,'$.archivedAt') IS NULL UNION SELECT workspace_id FROM riders_v2 WHERE retired_at<=? AND json_extract(payload,'$.archivedAt') IS NULL UNION SELECT workspace_id FROM intakes_v2 WHERE status='cancelled' AND json_extract(payload,'$.archivedAt') IS NULL AND json_extract(payload,'$.cancelledAt')<=? UNION SELECT workspace_id FROM pledges_v2 WHERE status='cancelled' AND json_extract(payload,'$.archivedAt') IS NULL AND json_extract(payload,'$.cancelledAt')<=?) LIMIT 50",stamp,since,stamp,stamp,archiveSince,archiveSince,archiveSince,archiveSince,archiveSince).all();
+  // Select bounded, fair candidates using D1-compatible indexed queries.
+  const result=await normalizedMaintenanceCandidates(this.db);
   const counts={checked:0,updated:0,locationsRemoved:0,donationsRemoved:0,conflicts:0,reservationsExpired:0,offersExpired:0,rematched:0,archived:0};
-  for(const {workspace_id:id} of n2Rows(result)){
+  for(const {workspace_id:id} of result){
    const row=await this.get(id);if(!row)continue;counts.checked++;
    const s=structuredClone(row.state),gps=s.missions.filter(m=>m.tracking).length,donations=s.donationIntents.length;
    trackPrune(s);donationPrune(s);const sla=liveSweepSla(s),archived=n2ArchiveEligible(s);
-   const removed=gps-s.missions.filter(m=>m.tracking).length,del=s.donationIntents.length-donations;
-   if(!removed&&!del&&!sla.reservationsExpired&&!sla.offersExpired&&!archived)continue;
-   if(await this.commit(row,s,{maintenance:true,trackingOnly:!del&&!sla.reservationsExpired&&!sla.offersExpired&&!archived})){
-    counts.updated++;counts.locationsRemoved+=removed;counts.donationsRemoved+=del;counts.archived+=archived;for(const k of Object.keys(sla))counts[k]+=sla[k];
-   }else counts.conflicts++;
+   const removed=gps-s.missions.filter(m=>m.tracking).length,del=donations-s.donationIntents.length;
+   if(removed||del||sla.reservationsExpired||sla.offersExpired||archived){
+    if(await this.commit(row,s,{maintenance:true,trackingOnly:!del&&!sla.reservationsExpired&&!sla.offersExpired&&!archived})){
+     counts.updated++;counts.locationsRemoved+=removed;counts.donationsRemoved+=del;counts.archived+=archived;for(const k of Object.keys(sla))counts[k]+=sla[k];
+    }else counts.conflicts++;
+   }
+   // A due but custody-blocked candidate must rotate behind other workspaces.
+   // Operational cursor only: do not bump business or record revisions; never
+   // mark across a freeze generation or move an overlapping sweep backwards.
+   const checkedAt=n2Now();
+   await this.stmt("UPDATE workspaces_v2 SET maintenance_checked_at=? WHERE id=? AND (maintenance_checked_at IS NULL OR maintenance_checked_at<=?) AND EXISTS(SELECT 1 FROM workspace_migration_v2 WHERE workspace_id=? AND mode='normalized' AND recovery_freeze_id IS ?)",checkedAt,id,checkedAt,id,row.recoveryFreezeId??null).run();
   }
   return counts;
  }

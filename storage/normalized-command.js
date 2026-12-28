@@ -103,9 +103,12 @@ export async function n2ExecuteCommand(store,id,identity,input,{pepper,commandPe
  if(typeof commandPepper!=='string'||commandPepper.length<32)throw new NetworkError(503,'Durable command protection unavailable.');
  if(typeof commandId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(commandId)||typeof action!=='string'||!payload||typeof payload!=='object'||Array.isArray(payload)||!expectedVersions||typeof expectedVersions!=='object'||Array.isArray(expectedVersions))throw new NetworkError(400,'Provide command ID, action, payload and target versions.');
  const proof=await n2Digest(commandPepper,{action,payload,expectedVersions});
+ let recoveryGeneration;
  for(let attempt=0;attempt<4;attempt++){
   const row=await store.get(id),member=row?.state.members.find(m=>m.userId===identity);
   if(!member||!n2CmdRoles.includes(member.role))throw new NetworkError(404,'Workspace not found.');
+  if(attempt===0)recoveryGeneration=row.recoveryFreezeId??null;
+  else if((row.recoveryFreezeId??null)!==recoveryGeneration)throw new NetworkError(409,'Workspace recovered during this action. Refresh and review.');
   if(member.role==='admin')assertMfa();
   const prior=await store.receipt(id,identity,commandId);
   if(prior){

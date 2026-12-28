@@ -76,8 +76,55 @@ export class D1NormalizedMigration{
   try{await this.db.batch(args);return {mode:'legacy'}}catch{throw new NetworkError(409,'Legacy rollback is unsafe. Freeze normalized writes and recover from current normalized records.');}
  }
  async freezeNormalized(id){
-  const r=await this.stmt("UPDATE workspace_migration_v2 SET mode='rollback-frozen' WHERE workspace_id=? AND mode='normalized'",id).run();
+  // Persist a new generation on every emergency freeze, even if no business
+  // change happened since the last resume. No old review can unfreeze it.
+  const freezeId=crypto.randomUUID();
+  const r=await this.stmt("UPDATE workspace_migration_v2 SET mode='rollback-frozen',recovery_freeze_id=? WHERE workspace_id=? AND mode='normalized'",freezeId,id).run();
   if(r.meta?.changes!==1)throw new NetworkError(409,'Workspace not normalized.');
-  return {mode:'rollback-frozen'};
+  return {mode:'rollback-frozen',freezeId};
+ }
+ async reviewNormalizedRecovery(id){
+  // A frozen workspace created by the previous release may not yet have a
+  // generation. Adopt it once, while still fenced; do not touch business data.
+  await this.stmt("UPDATE workspace_migration_v2 SET recovery_freeze_id=? WHERE workspace_id=? AND mode='rollback-frozen' AND recovery_freeze_id IS NULL",crypto.randomUUID(),id).run();
+  // Read all facts, versions, dependency epochs and durable command receipts
+  // in a consistent batch. Only the digest and counts are returned, not PII.
+  const result=await this.db.batch([
+   this.stmt("SELECT w.id,w.revision,w.version,w.created_at,w.payload,f.recovery_freeze_id FROM workspaces_v2 w JOIN workspace_migration_v2 f ON f.workspace_id=w.id WHERE w.id=? AND f.mode='rollback-frozen'",id),
+   this.stmt('SELECT scope,version FROM workspace_v2_epochs WHERE workspace_id=? ORDER BY scope',id),
+   this.stmt('SELECT actor_id,command_id,action,payload_proof,result,committed_at FROM command_receipts_v2 WHERE workspace_id=? ORDER BY actor_id,command_id',id),
+   ...N2_TABLES.map(t=>this.stmt('SELECT id,version,sort_order,payload FROM '+t+'_v2 WHERE workspace_id=? ORDER BY id',id))
+  ]);
+  const meta=result[0].results?.[0];
+  if(!meta?.recovery_freeze_id)throw new NetworkError(409,'Workspace is not consistently recovery-frozen.');
+  const records=Object.fromEntries(N2_TABLES.map((t,i)=>[t,result[i+3].results||[]]));
+  const outbox=records.notification_outbox.map(r=>JSON.parse(r.payload));
+  if(outbox.some(e=>e.status==='sending'&&Date.parse(e.leaseExpiresAt)>Date.now()))throw new NetworkError(409,'Drain in-flight notification lease before review.');
+  const epochs=result[1].results||[],receipts=result[2].results||[];
+  const manifestHash=await n2MigrationHash({meta,epochs,receipts,records});
+  return {workspaceId:id,freezeId:meta.recovery_freeze_id,revision:meta.revision,configVersion:meta.version,manifestHash,receiptCount:receipts.length,
+   counts:Object.fromEntries(N2_TABLES.map(t=>[t,records[t].length])),
+   uncertainNotifications:outbox.filter(e=>e.status==='uncertain'||e.status==='sending').length};
+ }
+ async resumeNormalized(id,approval){
+  if(!approval||approval.workspaceId!==id||typeof approval.freezeId!=='string'||typeof approval.manifestHash!=='string')throw new NetworkError(409,'Reviewed recovery manifest required.');
+  const actual=await this.reviewNormalizedRecovery(id);
+  if(actual.freezeId!==approval.freezeId||actual.manifestHash!==approval.manifestHash)throw new NetworkError(409,'Recovery manifest changed. Stay frozen and review again.');
+  // All supported normalized writes are fenced while rollback-frozen. The
+  // generation/revision guard closes the concurrent resume/refreeze race.
+  // Direct DB operators must enforce exclusive access outside these methods.
+  // Advance only the workspace sequence to reject pre-freeze v1-like saves;
+  // record versions, balances, receipts and IDs remain untouched.
+  const token=crypto.randomUUID(),args=[];
+  this.store.guard(args,token,"EXISTS(SELECT 1 FROM workspace_migration_v2 f JOIN workspaces_v2 w ON w.id=f.workspace_id WHERE f.workspace_id=? AND f.mode='rollback-frozen' AND f.recovery_freeze_id=? AND w.revision=? AND w.version=?) AND (SELECT COUNT(*) FROM command_receipts_v2 WHERE workspace_id=?)=?",[id,actual.freezeId,actual.revision,actual.configVersion,id,actual.receiptCount]);
+  args.push(this.stmt('UPDATE workspaces_v2 SET revision=revision+1 WHERE id=?',id),
+   this.stmt("UPDATE workspace_migration_v2 SET mode='normalized' WHERE workspace_id=? AND mode='rollback-frozen' AND recovery_freeze_id=?",id,actual.freezeId));
+  this.store.guard(args,token,"EXISTS(SELECT 1 FROM workspace_migration_v2 f JOIN workspaces_v2 w ON w.id=f.workspace_id WHERE f.workspace_id=? AND f.mode='normalized' AND f.recovery_freeze_id=? AND w.revision=?)",[id,actual.freezeId,actual.revision+1]);
+  args.push(this.stmt('DELETE FROM transaction_guard_v2 WHERE id LIKE ?',token+':%'));
+  try{await this.db.batch(args)}catch(e){
+   if(/CHECK constraint failed.*ok\s*=\s*1|transaction_guard_v2.*CHECK/i.test(String(e?.message||e)))throw new NetworkError(409,'Recovery fence changed. Review again.');
+   throw e;
+  }
+  return {mode:'normalized',freezeId:actual.freezeId,manifestHash:actual.manifestHash,revision:actual.revision+1};
  }
 }
