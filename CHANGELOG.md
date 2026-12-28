@@ -134,3 +134,8 @@ All times are Asia/Karachi, 25 Dec 2026 unless otherwise stated. The following e
 - Phase 3: local default intake with Urdu/Roman Urdu number words; optional restricted, reviewed and explicitly opted-in minimized Gemini suggestion for eligible MFA coordinators. No raw beneficiary text or automatic allocation.
 - Phase 4: Urdu/RTL, private printed assisted QR, lost-response command reconciliation and route/mobile performance.
 - Phase 5: normal local launcher runs packaged React + real Worker against isolated local SQLite and captured email; six obsolete browser assets retired, shared geography separated without changing values; real esbuild module graph, locked root dependency, release fingerprint and migration packaging retained; UI footer derives from candidate version. Existing local data and historical tests preserved. No production changes.
+
+### 0.9.2 isolated-staging stabilization candidate (not published)
+- Fix actual workerd D1 compound SELECT maintenance failure with bounded fair candidate queries; correct donor cleanup count.
+- Add guarded operator-only forward recovery from normalized emergency freeze, with additive migration 0008, exact reviewed manifest and generation fencing. Keep existing identities, custody, stock and durable receipts.
+- Add actual-workerd regression tests to CI for maintenance, frozen backup/recovery and fairness. Hosted backup/restore, scheduler, staging and production deployment still require separate authorization and verification.
